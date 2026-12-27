@@ -4,6 +4,18 @@ You are building a small Mac app that makes animated map clips for videos. The p
 
 Read this file, then `PLAN.md`. Do only the stage you were given, and stop at its gate.
 
+## Where things stand
+
+**Stage 1 is built and waiting at its gate.** The owner has not yet judged the five clips in DaVinci Resolve. Do not start stage 2 until they say so.
+When a gate is passed, a decision is made or a stage ends, update this section and the table below in the same change.
+
+- Real borders, cities, water and mountains are in `engine/data/`. No app exists yet: `prototype/` is still the picture of how it should behave.
+- **Build on `engine/engine.js`, not `prototype/engine.js`.** The prototype is kept untouched, as a reference. Do not fix things in it.
+- **The prototype's interface already runs on the new engine.** In a scratch copy, all 22 of its checks passed. It needed only: `MapCore.load('/data')`, ISO codes in place of the French words, and `straight: true` on the 1494 line. Start stage 2 from there.
+- To see a clip: `python3 tools/export.py --serve`, then http://127.0.0.1:8140/engine/?clip=1-egypt
+- To make a video: `python3 tools/export.py clips/1-egypt.json --size 4k --fps 24`. Files land in `out/`, which is not kept in git.
+- After changing the engine, the data or the exporter, run `python3 tools/check_geo.py`, export at least one clip that zooms and one that pans, run `tools/check_clip.py` on both, and look at frames at full size.
+
 ## The goal, in the owner's words
 
 - "A novice video editor could use easily to create beautiful map animations for videos."
@@ -19,13 +31,21 @@ When easy and powerful conflict, easy wins.
 | Path | What it is |
 |---|---|
 | `PLAN.md` | The three stages, split into tasks with checks |
+| `engine/engine.js` | The real map drawing engine, from stage 1. No dependencies |
+| `engine/data/` | Finished map data the engine reads. Built by `tools/`, so do not edit by hand |
+| `engine/fonts/` | Montserrat and Barlow, packaged |
+| `clips/*.json` | The five test clips, in the format under "How a map is stored" |
+| `tools/export.py` | Clip to PNG frames to MP4. Also live preview and stills |
+| `tools/check_clip.py`, `tools/check_geo.py` | Checks for finished videos and for map data |
+| `tools/fetch_data.py`, `build_geo.py`, `build_relief.py` | Rebuild `engine/data/` from the originals |
+| `data/SOURCES.md` | Where the data came from, licences, disputed borders, how to rebuild |
 | `prototype/run.py` | Opens the working prototype: `python3 run.py`, then http://127.0.0.1:8130 |
 | `prototype/app.html` | The whole interface: markup, then one `Component` class |
-| `prototype/engine.js` | The map drawing engine. No dependencies. This is the part to keep |
-| `prototype/render_frames.py` | Renders a sample clip to PNG frames. Start the exporter from here |
+| `prototype/engine.js` | The first version of the engine. Replaced by `engine/engine.js` |
+| `prototype/render_frames.py` | Renders a sample clip to PNG frames. Replaced by `tools/export.py` |
 | `prototype/test_prototype.py` | Clicks through the interface: 22 checks, all passing at handoff |
-| `prototype/placeholder-borders.js` | Old, coarse borders. Replace in stage 1 and do not ship |
-| `prototype/assets/relief-*.webp` | Invented mountains. Replace in stage 1 and do not ship |
+| `prototype/placeholder-borders.js` | Old, coarse borders. Replaced. Do not ship |
+| `prototype/assets/relief-*.webp` | Invented mountains. Replaced. Do not ship |
 | `prototype/preview-runtime*.js` | A small shim, with React inside, that lets `app.html` run here. Do not ship |
 | `design/screens/` | How each screen should look |
 | `design/review-notes/` | How the design was argued out. Background only. `r1` to `r4` are rounds |
@@ -75,7 +95,7 @@ Out of scope for this version: Windows, mobile, a web version, accounts, vertica
     names: [countryKey],                   // faint background country names
     marks: [
       { id, kind: 'hl',    keys: [countryKey], color },
-      { id, kind: 'line',  pts: [[lon, lat]], names: [stopName or ''], rider, follow, dash, color },
+      { id, kind: 'line',  pts: [[lon, lat]], names: [stopName or ''], rider, follow, dash, straight, color },
       { id, kind: 'icon',  icon, img, text, lon, lat, size, color },
       { id, kind: 'point', style: 'label' | 'circle' | 'arrow', text, lon, lat, rx, ry, color }
     ]
@@ -92,25 +112,38 @@ If `color` is missing, the look's default colour is used.
 
 ## The engine
 
-`window.MapCore` in `engine.js`:
+`window.MapCore` in `engine/engine.js`:
 
+- `load(folder)` reads the map data once. `loadStates(folder)` adds states and provinces, which then work as keys like countries do (`US-WA`).
+- `fonts(shots)` loads the letters a clip uses. Wait for it before the first frame.
 - `frame(shots, seconds, look, options)` works out one moment: camera, visible marks, names. It depends only on its inputs, so the same time always gives the same picture. Keep it that way, because export relies on it.
-- `render(canvas, frame)` draws that moment at whatever size the canvas is. Pass `{ clear: true }` in the options for a see-through background.
+- `ready(canvas, frame)` resolves when the mountain pictures that moment needs have been read.
+- `render(canvas, frame)` draws that moment at whatever size the canvas is.
+- Options: `{ clear: true }` for a see-through background, `{ exact: true }` for export.
 - `plan`, `total` handle timing. `hit`, `project`, `back` convert between screen and map. `fit`, `fitPts` choose a camera.
 
 Things that will catch you out:
 
-- **Clear the cache when exporting.** `render` keeps a base map in `canvas.__b` and stretches it during small camera moves. That is good for live preview, but it makes slow pans jitter in a finished video. Set `canvas.__b = null` before every exported frame.
-- **Detail level switches at 50 degrees wide.** Coarser outlines are used beyond that. For export, always use the finest, or the coast may visibly change mid-zoom.
-- **The projection is Web Mercator.** Tilt is faked by drawing the flat map in rows, 2 pixels high. Check for faint row lines at 4K.
+- **Export with `{ exact: true }`, and wait for `ready` before every frame.** Without `exact`, `render` keeps a base map in `canvas.__b` and stretches it during small camera moves: good for live preview, but slow pans jitter in a finished video. It also skips points of an outline that are less than a pixel apart, which makes busy coasts about four times quicker to redraw.
+- **Two detail levels.** The coarse outline is used only where it is within a third of a pixel of the fine one, so the switch cannot be seen. Do not go back to switching at a fixed width.
+- **Shapes are turned into pixels in JavaScript, every frame.** Letting the canvas scale map units loses precision close up, and lines shiver.
+- **The projection is Web Mercator.** The tilt is a small WebGL step that looks up every pixel. The old way, in rows, is only a fallback and shows faint lines.
+- **Mountains are blended between two levels at all times,** so they never pop. Sharp ones exist only for some places: see `data/SOURCES.md`.
 - **Mark sizes scale from a 1280-pixel-wide frame.** Do not hard-code pixel sizes.
 - **Hand-drawn circles and arrows change shape 12 times a second,** on purpose.
-- **Fonts must be loaded before the first frame,** and must be packaged with the app. They are Barlow (interface) and Montserrat (map), both from Google Fonts.
-- **At 4K the placeholder coast looks angular and the mountains and paper look soft.** The line work is already clean. Fixing the rest is the point of stage 1.
+- **Names stay put on the map.** Their place is worked out from the shot's resting camera, never from the moving one. A country whose usual name spot is out of frame is named in the roomiest part that is in it.
+
+What stage 1 changed in how a clip behaves, for the owner to confirm at the gate:
+
+- A **pan in a shot longer than 7 seconds** glides for most of the shot, at a steady speed. It used to finish in 3.2 seconds however long the shot was, so a slow pan was impossible.
+- Markers and labels set to appear **while the camera moves** pop up as the camera reaches them.
+- **Stop names choose their own side of the dot,** to keep off the line.
+- `straight: true` on a line keeps it ruler-straight. A line with only two points otherwise gets a gentle curve.
 
 ## Map data
 
-All files are in the owner's `~/Downloads`. They were checked and are complete. Treat them as read-only.
+The finished data is already in `engine/data/`. You need the files below only to rebuild it, and `data/SOURCES.md` says how.
+They are in the owner's `~/Downloads`. They were checked and are complete. Treat them as read-only. If you are not on the owner's Mac, `tools/fetch_data.py` downloads the same files.
 
 | File | Use | Licence |
 |---|---|---|
@@ -124,7 +157,7 @@ All files are in the owner's `~/Downloads`. They were checked and are complete. 
 
 Notes:
 
-- The Natural Earth website's own download links were failing on 27 December 2026. `https://naciscdn.org/naturalearth/10m/...` worked.
+- The Natural Earth website's own download links were failing on 27 December 2026. `https://naciscdn.org/naturalearth/10m/...` worked, and so did Natural Earth's Amazon copy, which `tools/fetch_data.py` uses.
 - Natural Earth draws borders by who controls the land. Some are disputed. Tell the owner about any that affect their clip instead of choosing silently.
 - If you use OpenStreetMap for close zooms, its credit must appear in the video.
 

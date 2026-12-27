@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Map engine</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>body { margin: 0; background: #222 } canvas { display: block; width: 100vw; height: auto }</style></head>
+<body><canvas id="c" width="1920" height="1080"></canvas>
+<script src="engine.js"></script>
+<script>
+/* Plays a clip in a loop: /engine/?clip=1-egypt . The exporter opens the same page with ?export and drives it itself. */
+const q = new URLSearchParams(location.search), cv = document.getElementById('c');
+window.loaded = MapCore.load('data').then(() => q.has('export') || play());
+async function play() {
+  const clip = await (await fetch('/clips/' + (q.get('clip') || '1-egypt') + '.json')).json(); await MapCore.fonts(clip.shots);
+  const len = MapCore.total(clip.shots) + 2, t0 = performance.now();
+  (function next() { MapCore.render(cv, MapCore.frame(clip.shots, (performance.now() - t0) / 1000 % len, clip.look)); requestAnimationFrame(next); })();
+}
+</script></body></html>

@@ -1,0 +1,6 @@
+{ "name": "Moscow to Vladivostok", "look": "field", "shots": [
+  { "id": 1, "name": "Moscow", "secs": 2, "cam": { "lon": 44, "lat": 55.5, "deg": 44 }, "names": ["UKR", "KAZ"], "marks": [] },
+  { "id": 2, "name": "Vladivostok", "secs": 9, "cam": { "lon": 88, "lat": 54.5, "deg": 120 }, "names": ["CHN", "MNG", "KAZ"], "marks": [
+    { "id": 21, "kind": "line", "name": "Route to Vladivostok", "rider": "train", "follow": true, "when": "moving",
+      "pts": [[37.62, 55.75], [49.65, 58.6], [56.25, 58.0], [60.6, 56.84], [73.37, 54.99], [82.92, 55.03], [92.87, 56.01], [104.28, 52.29], [107.6, 51.83], [113.5, 52.03], [120.0, 53.7], [127.5, 50.6], [135.07, 48.48], [131.89, 43.12]],
+      "names": ["Moscow", "", "", "Yekaterinburg", "", "Novosibirsk", "", "Irkutsk", "", "", "", "", "Khabarovsk", "Vladivostok"] } ] } ] }

@@ -1,0 +1,7 @@
+{ "name": "Point Roberts", "look": "field", "shots": [
+  { "id": 1, "name": "North America", "secs": 2, "cam": { "lon": -112, "lat": 48, "deg": 62 }, "names": ["USA", "CAN"], "marks": [] },
+  { "id": 2, "name": "Vancouver", "secs": 5.5, "cam": { "lon": -123.0, "lat": 49.02, "deg": 3.2 }, "names": ["USA", "CAN"], "marks": [
+    { "id": 21, "kind": "icon", "name": "Marker: Vancouver", "icon": "city", "text": "Vancouver", "lon": -123.12, "lat": 49.28, "when": "after" } ] },
+  { "id": 3, "name": "Point Roberts", "secs": 6.5, "cam": { "lon": -123.055, "lat": 48.995, "deg": 0.36 }, "names": ["CAN"], "marks": [
+    { "id": 31, "kind": "hl", "name": "Highlight United States", "keys": ["USA"], "when": "after" },
+    { "id": 32, "kind": "point", "name": "Arrow: Point Roberts", "style": "arrow", "text": "Point Roberts", "lon": -123.034, "lat": 48.979, "when": "after" } ] } ] }

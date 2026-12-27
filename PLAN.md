@@ -10,6 +10,8 @@ Read `AGENTS.md` first. Finish one stage, stop at its gate, and let the owner de
 
 **Goal:** real clips on the owner's Resolve timeline before any app is built.
 
+**Status:** tasks 1.1 to 1.5 are built. The gate is open: the owner has not judged the clips yet, and nobody has imported one into Resolve.
+
 | # | Task | Done when |
 |---|---|---|
 | 1.1 | Convert borders, states, coast, rivers, lakes and cities into the engine's format, keyed by ISO code. Keep one fine and one coarse version. | South Sudan is separate, and no country has gaps or stray lines |

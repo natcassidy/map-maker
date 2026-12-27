@@ -1,0 +1,9 @@
+{ "name": "Along the Red Sea", "look": "field", "shots": [
+  { "id": 1, "name": "Suez", "secs": 3, "cam": { "lon": 34.6, "lat": 28.2, "deg": 14 }, "names": ["EGY", "SAU"], "marks": [
+    { "id": 11, "kind": "icon", "name": "Marker: Suez", "icon": "port", "text": "Suez", "lon": 32.55, "lat": 29.97, "when": "after" } ] },
+  { "id": 2, "name": "Bab el-Mandeb", "secs": 13, "cam": { "lon": 41.6, "lat": 14.6, "deg": 14 }, "names": ["YEM", "ERI", "ETH"], "marks": [
+    { "id": 21, "kind": "icon", "name": "Marker: Port Sudan", "icon": "port", "text": "Port Sudan", "lon": 37.22, "lat": 19.62, "when": "moving" },
+    { "id": 22, "kind": "icon", "name": "Marker: Jeddah", "icon": "port", "text": "Jeddah", "lon": 39.17, "lat": 21.49, "when": "moving" },
+    { "id": 23, "kind": "icon", "name": "Marker: Massawa", "icon": "port", "text": "Massawa", "lon": 39.45, "lat": 15.61, "when": "moving" },
+    { "id": 24, "kind": "icon", "name": "Marker: Hodeidah", "icon": "port", "text": "Hodeidah", "lon": 42.95, "lat": 14.8, "when": "moving" },
+    { "id": 25, "kind": "point", "name": "Circle: Bab el-Mandeb", "style": "circle", "text": "Bab el-Mandeb", "lon": 43.33, "lat": 12.6, "rx": 40, "ry": 40, "when": "after" } ] } ] }
