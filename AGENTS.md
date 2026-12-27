@@ -129,6 +129,7 @@ Things that will catch you out:
 - **Shapes are turned into pixels in JavaScript, every frame.** Letting the canvas scale map units loses precision close up, and lines shiver.
 - **The projection is Web Mercator.** The tilt is a small WebGL step that looks up every pixel. The old way, in rows, is only a fallback and shows faint lines.
 - **Mountains are blended between two levels at all times,** so they never pop. Sharp ones exist only for some places: see `data/SOURCES.md`.
+- **Chromium moves perfectly level or upright lines in hops of about a fifth of a pixel.** Slow drifts show this on straight desert borders if you measure it, not if you look. Drawing at double size and shrinking would cure it.
 - **Mark sizes scale from a 1280-pixel-wide frame.** Do not hard-code pixel sizes.
 - **Hand-drawn circles and arrows change shape 12 times a second,** on purpose.
 - **Names stay put on the map.** Their place is worked out from the shot's resting camera, never from the moving one. A country whose usual name spot is out of frame is named in the roomiest part that is in it.
