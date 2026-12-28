@@ -7,6 +7,6 @@ prototype/test-screens/
 /data/source/
 /data/work/
 /out/
-node_modules/
-app/dist/
-app/release/
+# the app: built interface, packaged app
+/app/dist/
+/app/release/

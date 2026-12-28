@@ -1,27 +1,44 @@
 name: Mac app
-# Builds the app on a real Apple Silicon Mac and tries it there. Free, because this repository is public.
+# Builds the app on real Apple Silicon Macs, tries the finished app there, and keeps it to download for 30 days. Free, because this repository is public.
 on:
   push:
     paths: ['app/**', 'engine/**', '.github/workflows/mac-app.yml']
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: mac-app-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   mac:
-    runs-on: macos-15
-    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-26] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     defaults: { run: { working-directory: app } }
+    env:
+      MERIDIAN_APP: ${{ github.workspace }}/app/release/Meridian-darwin-arm64/Meridian.app/Contents/MacOS/Meridian
+      MERIDIAN_PICTURES: ${{ github.workspace }}/pictures
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - run: npm ci && npx install-electron
-      - name: Can a window open, and does it have a graphics chip
+      - name: Make the app
         run: |
           uname -m; sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu
-          mkdir -p /tmp/t && echo '{"name":"t","main":"m.js"}' > /tmp/t/package.json
-          cat > /tmp/t/m.js <<'J'
-          const {app,BrowserWindow}=require('electron');app.whenReady().then(async()=>{const w=new BrowserWindow({show:false,width:800,height:600});await w.loadURL('data:text/html,<canvas id=c></canvas>');console.log(process.versions.chrome,app.getPath('videos'),await w.webContents.executeJavaScript("(()=>{const g=c.getContext('webgl');return g?g.getParameter(g.VERSION)+' '+(g.getExtension('WEBGL_debug_renderer_info')?g.getParameter(37446):''):'no webgl'})()"));app.quit()});
-          J
-          node_modules/.bin/electron /tmp/t
-          file node_modules/ffmpeg-static/ffmpeg; node_modules/ffmpeg-static/ffmpeg -hide_banner -version | head -3
+          npm run package
+          codesign -dv release/Meridian-darwin-arm64/Meridian.app 2>&1 | head; ls -lh release/*.dmg; file release/Meridian-darwin-arm64/Meridian.app/Contents/Resources/ffmpeg
+      - name: Keep the app
+        uses: actions/upload-artifact@v4
+        with: { name: 'Meridian for Mac (${{ matrix.os }})', path: app/release/Meridian.dmg, retention-days: 30, if-no-files-found: error }
+      - name: Try the finished app
+        run: mkdir -p "$MERIDIAN_PICTURES"; npm test
+      - name: Make a 15 second video in 4K
+        if: ${{ !cancelled() }}
+        run: npm test -- big
+      - name: Keep the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with: { name: 'Pictures (${{ matrix.os }})', path: pictures, retention-days: 7 }

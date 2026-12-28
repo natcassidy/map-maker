@@ -33,7 +33,7 @@
         for (var i = 2; i < a.length; i += 2) { L += Math.hypot(a[i] - a[i - 2], a[i + 1] - a[i - 1]); if (Math.abs(a[i]) > edge && a[i] === a[i - 2]) cut = true; }
         rings.push({ lod: [a, coarse ? joined(r, coarse) : a], b: box(a), len: L, cut: cut });
       }); });
-      PLACE[k] = { name: p.name, at: p.at, box: [mx(p.box[0]), my(p.box[3]), mx(p.box[2]), my(p.box[1])], tint: p.tint || 0, rings: rings, state: !!p.in, of: p.in, disputed: p.disputed }; EN[k] = p.name;
+      PLACE[k] = { name: p.name, at: p.at, box: [mx(p.box[0]), my(p.box[3]), mx(p.box[2]), my(p.box[1])], tint: p.tint || 0, rank: p.rank, rings: rings, state: !!p.in, of: p.in, kind: p.kind, disputed: p.disputed }; EN[k] = p.name;
     });
   }
   function build(world, coarse, water) {
@@ -85,7 +85,7 @@
   function center(key) { return PLACE[key] ? PLACE[key].at : [0, 0]; }
   function fit(keys) {
     var b = [1e9, 1e9, -1e9, -1e9]; keys.forEach(function (k) { var c = PLACE[k] && PLACE[k].box; if (c) b = [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[2]), Math.max(b[3], c[3])]; });
-    var w = (b[2] - b[0]) / D, h = (b[3] - b[1]) / D, deg = Math.max(9, Math.min(120, Math.max(w * 1.9, h * 16 / 9 * 1.75)));
+    var w = (b[2] - b[0]) / D, h = (b[3] - b[1]) / D, deg = Math.max(3, Math.min(120, Math.max(w * 1.9, h * 16 / 9 * 1.75)));
     return { lon: (b[0] + b[2]) / 2 / D + deg * .08, lat: ilat((b[1] + b[3]) / 2), deg: deg };
   }
   /* where to write a country's name: its usual spot if the shot shows it, otherwise the roomiest part of it in the frame.
@@ -364,6 +364,13 @@
     };
   }
   function tiltFor(deg) { return 20 * soft((60 - deg) / 44); }
+  /* The world repeats past the date line. Moves a mark by whole turns so it sits by the camera: a flight from Tokyo to Los Angeles ends at 242 degrees east, which is also 118 west. */
+  function byCamera(m, lon) {
+    if (m.kind === 'hl') return m; var a = m.kind === 'line' ? (m.pts[0][0] + m.pts[m.pts.length - 1][0]) / 2 : m.lon, s = 360 * Math.round((lon - a) / 360), o; if (!s) return m; o = Object.assign({}, m);
+    if (m.kind !== 'line') { o.lon += s; return o; }
+    var T = m.pts.__t; if (!T) { T = {}; Object.defineProperty(m.pts, '__t', { value: T, enumerable: false }); }
+    o.pts = T[s] || (T[s] = m.pts.map(function (q) { return [q[0] + s, q[1]]; })); if (m.home) o.home = Object.assign({}, m.home, { lon: m.home.lon + 360 * Math.round((a + s - m.home.lon) / 360) }); return o;
+  }
   /* resolves when everything this moment needs has been read from disk. The exporter waits for it before each frame. */
   function readyFor(cv, sc) {
     if (sc.clear) return Promise.resolve(); var W = cv.width, H = cv.height, k = W / (sc.cam.deg * D), q = room(W, H, sc.exact);
@@ -373,7 +380,7 @@
     if (!ready) return false;
     var ctx = cv.getContext('2d'), W = cv.width, H = cv.height, u = W / 1280, K = LOOKS[sc.look] || LOOKS.field, cam = sc.cam, V = view(cv, cam), k = W / (cam.deg * D), cx = mx(cam.lon), cy = my(cam.lat), i;
     var q = room(W, H, sc.exact), w = q[0], h = q[1], G = cv.__g || (cv.__g = document.createElement('canvas')); if (G.width !== w || G.height !== h) { G.width = w; G.height = h; }
-    var g = G.getContext('2d'), marks = sc.marks || [], flick = Math.floor((sc.t || 0) * 12 + 1e-6) % 3, T = pane(w, h, k, cx, cy, 60 * u, sc.exact ? 0 : .8);
+    var g = G.getContext('2d'), marks = (sc.marks || []).map(function (m) { return byCamera(m, cam.lon); }), flick = Math.floor((sc.t || 0) * 12 + 1e-6) % 3, T = pane(w, h, k, cx, cy, 60 * u, sc.exact ? 0 : .8);
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.lineJoin = g.lineCap = 'round'; g.clearRect(0, 0, w, h);
     if (!sc.clear) {
       var B = base(cv, cam, K, sc.look, W, H, sc.exact), z = k / B.k, X = w / 2 + (mx(B.cam.lon) - cx) * k, Y = h / 2 + (my(B.cam.lat) - cy) * k;
@@ -512,16 +519,17 @@
     if (prev && lt < o.travel) (prev.names || []).forEach(function (n) { if (!PLACE[n]) return; var a = spot(n, prev.cam), b = (s.names || []).includes(n) && spot(n, s.cam); if (a && b && a.lon === b.lon && a.lat === b.lat) names = names.map(function (q) { return q[0] === n ? [n, 1, s.cam] : q; }); else names.push([n, 1 - soft(lt / (o.travel * .3)), prev.cam]); });
     return { look: look, cam: cam, marks: marks, names: names, t: t, shot: i, local: clamp(lt / o.secs), clear: opt && opt.clear, small: opt && opt.small, exact: opt && opt.exact };
   }
-  function hit(cv, cam, x, y) {
+  function hit(cv, cam, x, y, states) { /* what is under this point? With `states`, also which state or province */
     if (!ready) return null; var ll = view(cv, cam).back(x, y), X = mx(ll[0]), Y = my(ll[1]), found = null; X -= 2 * Math.PI * Math.round(X / 2 / Math.PI);
     for (var key in PLACE) if (!PLACE[key].state && inside(key, X, Y)) { found = key; break; }
-    return { key: found, name: found ? EN[found] : null, lon: ll[0], lat: ll[1], land: !!found };
+    var st = null; if (states && found) for (key in PLACE) if (PLACE[key].of === found && inside(key, X, Y)) { st = { key: key, name: EN[key] }; break; }
+    return { key: found, name: found ? EN[found] : null, lon: ll[0], lat: ll[1], land: !!found, state: st };
   }
   function outline(cv, cam, key) { /* svg path of a country in canvas pixels, for hover */
     var V = view(cv, cam), d = ''; (PLACE[key] ? PLACE[key].rings : []).forEach(function (r) { var a = r.lod[1] || r.lod[0], lx = -1e9, ly = -1e9; for (var i = 0; i < a.length; i += 2) { var p = V.proj(a[i], a[i + 1]); if (i && Math.abs(p[0] - lx) + Math.abs(p[1] - ly) < 2.2) continue; lx = p[0]; ly = p[1]; d += (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); } d += 'Z'; }); return d;
   }
   function fitPts(ps) { var b = [1e9, 1e9, -1e9, -1e9]; ps.forEach(function (q) { b = [Math.min(b[0], q[0]), Math.min(b[1], my(q[1])), Math.max(b[2], q[0]), Math.max(b[3], my(q[1]))]; }); var deg = Math.max(10, Math.min(150, Math.max((b[2] - b[0]) * 1.42, (b[3] - b[1]) / D * 16 / 9 * 1.5))); return { lon: (b[0] + b[2]) / 2, lat: ilat((b[1] + b[3]) / 2), deg: deg }; }
-  function trace(cv, cam, m) { var V = view(cv, cam); return curve(m).p.map(function (q) { return V.proj(q[0], q[1]); }); }
+  function trace(cv, cam, m) { var V = view(cv, cam); return curve(byCamera(m, cam.lon)).p.map(function (q) { return V.proj(q[0], q[1]); }); }
   /* load the letters a clip uses, before the first frame */
   function fonts(shots) { var t = 'EGYPT Suez ' + Object.keys(EN).map(function (k) { return EN[k]; }).join('') + JSON.stringify(shots || ''); return document.fonts ? Promise.all(['600', '700'].map(function (w) { return document.fonts.load(w + ' 20px Montserrat', t + t.toUpperCase()); })) : Promise.resolve(); }
   window.MapCore = { load: load, loadStates: loadStates, ready: readyFor, icons: ICONS, motion: motion, fitPts: fitPts, trace: trace, render: render, frame: frame, plan: plan, total: total, hit: hit, outline: outline, fit: fit, center: center, looks: LOOKS, names: EN, places: PLACE, tiltFor: tiltFor, fonts: fonts,

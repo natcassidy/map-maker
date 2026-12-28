@@ -1,0 +1,33 @@
+/* Finding places, and snapping to the right city. */
+import { checker, open, wait } from './open.mjs';
+const T = await open(), { page, S, X, P, until, still, click, drag, pic } = T, ok = checker('places');
+await page.click('text=Or start with an empty map'); await until('S'); const box = page.locator('[aria-label="Find a place"]'), first = async (q) => { await box.fill(q); return page.locator('.find .option').first().innerText().then((t) => t.replace(/\s*\n\s*/g, ' / '), () => 'nothing'); };
+
+const want = { Gree: 'Greece / Country', 'sao paulo': 'São Paulo / City in Brazil', UK: 'United Kingdom / Country', usa: 'United States / Country', Russia: 'Russia / Country', istan: 'Istanbul / City in Turkey', Bombay: 'Mumbai / City in India', constantinople: 'Istanbul / City in Turkey', bavaria: 'Bavaria / State in Germany', California: 'California / State in United States', "xi'an": "Xi'an / City in China", 'south korea': 'South Korea / Country', paris: 'Paris / Capital of France', tokyo: 'Tokyo / Capital of Japan', 'british columbia': 'British Columbia / Province in Canada', 'new york': 'New York / City in New York', kiev: 'Kyiv / Capital of Ukraine', lond: 'London / Capital of United Kingdom' };
+for (const [q, a] of Object.entries(want)) { const got = await first(q); ok(`"${q}" finds ${a.split(' / ')[0]}`, got === a || (q === 'new york' && got.startsWith('New York / ')), got); }
+ok('nonsense says so', (await box.fill('qqqq'), await page.isVisible('text=Nothing called that'))); await box.fill('');
+
+/* how long one letter takes, from the key to the list on screen */
+const slow = await page.evaluate(async () => { const el = document.querySelector('[aria-label="Find a place"]'), set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; let worst = 0; for (const w of ['s', 'sa', 'san', 'san f', 'a', 'al', 'ale', 'alex', 'alexandria', 'e', 'o', 'new', 'king', 'qqq']) { el.focus(); const t = performance.now(); set.call(el, w); el.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)); document.querySelector('.found')?.getBoundingClientRect(); worst = Math.max(worst, performance.now() - t); } return worst; }); ok('search feels instant (under 50 thousandths of a second per letter)', slow < 50, slow.toFixed(1) + ' ms'); console.log('     slowest letter: ' + slow.toFixed(1) + ' ms');
+
+await box.fill('greece'); await box.press('Enter'); ok('Enter goes there', await until('S.free&&Math.abs(S.free.lon-24)<4&&Math.abs(S.free.lat-39)<3', 4000), await S('S.free')); await wait(800); await pic('p1-greece'); await page.click('text=Start from here'); ok('and names the shot', await until('S.shots[0].name==="Greece"'), await S('S.shots[0].name'));
+await page.click('text=Next shot'); await page.keyboard.type('Bavaria'); await page.keyboard.press('Enter'); ok('Next shot, then a place, adds a shot', await until('S.shots.length===2&&S.shots[1].name==="Bavaria"'), await S('S.shots.map(s=>s.name)')); await still(); await pic('p2-bavaria');
+
+/* states and provinces */
+await page.click('nav >> text=Highlight'); await page.click('button:has-text("States and provinces")'); await click(await P(11.5, 48.9)); ok('a state can be highlighted', await until('app.C.names[(S.shots[1].marks[0]||{keys:[]}).keys[0]]==="Bavaria"'), await S('S.shots[1].marks')); await still(); await pic('p3-state'); await page.keyboard.press('Escape'); await click(await P(9.1, 48.6)); ok('and from the click menu', await page.isVisible('[role=menuitem]:has-text("Highlight Baden")') && await page.isVisible('[role=menuitem]:has-text("Highlight Germany")')); await pic('p4-menu'); await page.keyboard.press('Escape');
+
+/* snapping: in crowded places the dot you click must be the city you get */
+await page.click('nav >> text=Route'); let wrong = [], tight = 0, seen = 0;
+for (const [lon, lat, deg] of [[6, 51, 9], [139.7, 35.7, 5], [78, 23, 40], [-75, 41, 12], [10, 48, 60], [114, 22.6, 4], [3.5, 6.6, 14], [-0.1, 51.5, 3]]) {
+  await page.evaluate((c) => app.setState({ free: c }), { lon, lat, deg }); await wait(150);
+  const r = await page.evaluate(() => { const d = []; document.querySelector('.dots').getAttribute('d').replace(/M([\d.-]+) ([\d.-]+)a5/g, (_, x, y) => d.push([+x + 5, +y])); let near = 1e9; d.forEach((a, i) => d.forEach((b, j) => { if (i < j) near = Math.min(near, Math.hypot(a[0] - b[0], a[1] - b[1])); })); return { d, near }; }); seen += r.d.length; if (r.near < 40) tight++;
+  for (const q of r.d.filter((_, i) => i % 9 === 0).slice(0, 4)) { /* aim badly, as a hand does */ const got = await page.evaluate(([x, y]) => { const a = app.spot([x, y]).name, b = app.spot([x + 11, y + 11]).name; return [a, b]; }, q); if (!got[0] || got[0] !== got[1]) wrong.push([lon, lat, got]); }
+}
+ok('dots are never close enough to confuse', !tight, tight); ok('a click near a dot gives that city', !wrong.length, wrong); ok('there are dots to click', seen > 80, seen); console.log('     ' + seen + ' dots looked at in 8 crowded places');
+await page.evaluate(() => app.setState({ free: { lon: 5, lat: 52, deg: 8 } })); await wait(700); await pic('p5-dots'); await page.keyboard.press('Escape'); await page.click('button:has-text("My maps")');
+
+/* the first screen, and a flight across the date line */
+const fill = async (label, text) => { await page.fill(`[aria-label="${label}"]`, text); await page.locator(`[aria-label="${label}"]`).press('Tab'); }; await fill('Start city', 'Tokyo'); await fill('End city', 'Los Ang'); await page.selectOption('[aria-label="What travels"]', 'plane'); ok('half a name is enough', await page.inputValue('[aria-label="End city"]') === 'Los Angeles', await page.inputValue('[aria-label="End city"]')); await page.locator('.say', { hasText: 'Go from' }).locator('text=Make it').click(); await until('S.playing', 3000);
+ok('Tokyo to Los Angeles crosses the Pacific', await S('S.shots[1].marks[0].pts[1][0]') > 200, await S('S.shots[1].marks[0].pts')); await wait(4200); await pic('p6-flight'); await still(); await pic('p7-landed'); ok('a click on the far side finds America', (await S('app.under([1100,250])')).name === 'United States', await S('app.under([1100,250])')); await page.click('button:has-text("My maps")');
+await fill('Place to zoom in on', 'nowhere at all'); ok('nonsense puts the old place back', await page.inputValue('[aria-label="Place to zoom in on"]') === 'Egypt'); await fill('Place to zoom in on', 'Texas'); await page.locator('.say', { hasText: 'Zoom in on' }).locator('text=Make it').click(); ok('a state works on the first screen', await until('S.name==="Texas"&&S.shots[1].marks[0].keys[0]==="US-TX"'), await S('S.shots')); await still(); await pic('p8-texas');
+await ok.done(T);
