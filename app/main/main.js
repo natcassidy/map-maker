@@ -72,6 +72,7 @@ function menu() {
     { label: 'Edit', submenu: [{ label: 'Undo', accelerator: 'CmdOrCtrl+Z', click: step('undo') }, { label: 'Redo', accelerator: 'Shift+CmdOrCtrl+Z', click: step('redo') }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'View', submenu: [{ role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'reload' }, { role: 'toggleDevTools' }])] },
     { role: 'windowMenu' },
+    { role: 'help', submenu: [{ label: 'Licences', click: () => shell.openPath(app.isPackaged ? path.join(process.resourcesPath, 'licences') : path.join(APP, 'licences')) }] },
   ]));
 }
 

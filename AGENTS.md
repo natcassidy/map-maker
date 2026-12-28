@@ -6,15 +6,16 @@ Read this file, then `PLAN.md`. Do only the stage you were given, and stop at it
 
 ## Where things stand
 
-**Stage 1 is built and waiting at its gate.** The owner has not yet judged the five clips in DaVinci Resolve. Do not start stage 2 until they say so.
+**Stage 2 is built and waiting at its gate.** The owner has not yet made their two clips. Do not start stage 3 until they have, and until their hesitations are written down in `PLAN.md`.
 When a gate is passed, a decision is made or a stage ends, update this section and the table below in the same change.
 
-- Real borders, cities, water and mountains are in `engine/data/`. No app exists yet: `prototype/` is still the picture of how it should behave.
-- **Build on `engine/engine.js`, not `prototype/engine.js`.** The prototype is kept untouched, as a reference. Do not fix things in it.
-- **The prototype's interface already runs on the new engine.** In a scratch copy, all 22 of its checks passed. It needed only: `MapCore.load('/data')`, ISO codes in place of the French words, and `straight: true` on the 1494 line. Start stage 2 from there.
-- To see a clip: `python3 tools/export.py --serve`, then http://127.0.0.1:8140/engine/?clip=1-egypt
-- To make a video: `python3 tools/export.py clips/1-egypt.json --size 4k --fps 24`. Files land in `out/`, which is not kept in git.
-- After changing the engine, the data or the exporter, run `python3 tools/check_geo.py`, export at least one clip that zooms and one that pans, run `tools/check_clip.py` on both, and look at frames at full size.
+- Stage 1: on 28 December 2026 the owner said to go on to stage 2. They gave no notes on single clips, so nobody has recorded how the clips look in DaVinci Resolve.
+- **The app is in `app/`,** on top of `engine/`. See "The app" below. `prototype/` is kept untouched, as a reference. Do not fix things in it.
+- To run it: `cd app && npm ci && npx install-electron && npm start`
+- To test it: `npm test`. The suites run side by side, and in a pretend screen where there is none.
+- To get the finished Mac app: GitHub builds and tests it on real Apple Silicon Macs after every push (Actions, "Mac app"), and keeps `Meridian.dmg` for 30 days.
+- After changing the engine, the data or the exporter, run `python3 tools/check_geo.py`, export at least one clip that zooms and one that pans, run `tools/check_clip.py` on both (`python3 tools/check_clip.py clips/1-egypt.json out/1-egypt-1080p24.mp4`), and look at frames at full size.
+- To see a test clip without the app: `python3 tools/export.py --serve`, then http://127.0.0.1:8140/engine/?clip=1-egypt
 
 ## The goal, in the owner's words
 
@@ -31,6 +32,8 @@ When easy and powerful conflict, easy wins.
 | Path | What it is |
 |---|---|
 | `PLAN.md` | The three stages, split into tasks with checks |
+| `app/` | The Mac app, from stage 2. See "The app" |
+| `.github/workflows/mac-app.yml` | Builds and tests the app on real Macs, and keeps it to download |
 | `engine/engine.js` | The real map drawing engine, from stage 1. No dependencies |
 | `engine/data/` | Finished map data the engine reads. Built by `tools/`, so do not edit by hand |
 | `engine/fonts/` | Montserrat and Barlow, packaged |
@@ -52,15 +55,17 @@ When easy and powerful conflict, easy wins.
 
 The "YouTuber" in the review notes was simulated by an AI. It is not user research.
 
-## Run the prototype before you write any code
+## Run the app, or the prototype, before you write any code
 
 1. Start it, choose "Or start with an empty map", and pick Route.
 2. Click three or four places and double-click to finish. Drag the line to bend it. Choose the ship.
 3. Add a marker. Drag the map and press "Pan to here". Press Play.
 
-That is the product. Match how it behaves unless the owner says otherwise.
+That is the product. The app was built to match it. Keep it that way unless the owner says otherwise.
 
 ## What is fake in the prototype
+
+All of this is real in the app, except the name.
 
 - **Make video** shows a progress bar and creates no file.
 - Maps vanish when the page reloads.
@@ -110,6 +115,43 @@ Every mark also has:
 
 If `color` is missing, the look's default colour is used.
 
+On disk each map is `Maps/<id>.json`: the fields above, plus `format: 1`, `id`, `changed` (a date) and, for the four samples, `example: true`. If you change the format, raise the number and keep reading the old one.
+
+## The app
+
+Electron, with React for the screens. Plain files, no framework beyond that.
+
+| Path in `app/` | What it does |
+|---|---|
+| `main/main.js` | The window, menus, quitting, and what the screens may ask of the computer |
+| `main/maps.js` | Reads and writes maps |
+| `main/video.js`, `video/draw.js` | Make video |
+| `ui/App.jsx` | The list of maps, and when to save |
+| `ui/Editor.jsx` | Everything that happens to an open map. `Bar`, `Stage`, `Panel` and `Shots` only draw the pieces |
+| `ui/places.js` | Search, city dots and snapping |
+| `ui/maps.js` | Names, the four samples, and the shortest a shot can be |
+| `test/` | The suites. `MERIDIAN_APP` tests a packaged app, `MERIDIAN_WINDOW=1080x672` a small window, `MERIDIAN_PICTURES` keeps pictures of the screens |
+| `tools/package.mjs` | Makes `Meridian.app` and the disk image |
+| `tools/pictures.py` | Redraws the look buttons and the icon. Run it if the looks change |
+
+- **Maps are in `~/Library/Application Support/Meridian/Maps`,** one file each, with the version before the last change beside it. A save happens a sixth of a second after a change, is written under another name and then swapped in. Quitting waits for it.
+- **Videos go to Movies.** An old file is never written over: the next one is "Egypt 2.mp4". A half-made video lives in `Unfinished videos` and is removed if anything goes wrong.
+- **`video/draw.js` must give the same picture as `tools/export.py`.** Several hidden windows draw frames on the processor, one collects them in order for ffmpeg. Drawing them on the graphics chip made the app itself stutter.
+- **Nothing goes online.** Every request that is not to the app's own files is refused in `main.js`.
+- **The hint bar over the map must not catch clicks meant for the map.** Clicks go through its words, and it moves to the bottom when the last point is near the top.
+- **Keep the app usable in its smallest window** (1080 x 700). A test on a Mac with a small screen found lost clicks and a hidden tool.
+- Text in the page's security rule forbids `eval`, so Playwright's `waitForFunction` with a string does not work in tests. `until` in `test/open.mjs` does.
+- ffmpeg inside the app is under the GPL. Its licence and where to get its source are in `app/licences/`, and go into the app. Check this again before selling the app.
+
+What the app does that the prototype did not. The owner has not commented on these:
+
+- Maps can be deleted (to the Trash, after a second click). The samples are marked "Example".
+- Highlight has a switch between countries, and states and provinces. When close in, the click menu offers the state too.
+- A clip can be at most 120 seconds long.
+- Space plays and pauses. Arrow keys and Enter work in the search list.
+
+Left out on purpose until stage 3: see-through video, "Replace the old file", "Show in Finder", "Change place".
+
 ## The engine
 
 `window.MapCore` in `engine/engine.js`:
@@ -119,6 +161,7 @@ If `color` is missing, the look's default colour is used.
 - `frame(shots, seconds, look, options)` works out one moment: camera, visible marks, names. It depends only on its inputs, so the same time always gives the same picture. Keep it that way, because export relies on it.
 - `ready(canvas, frame)` resolves when the mountain pictures that moment needs have been read.
 - `render(canvas, frame)` draws that moment at whatever size the canvas is.
+- `hit` also says which state or province is under a point, if you ask. Routes and markers may use longitudes past 180, so Tokyo to Los Angeles crosses the Pacific.
 - Options: `{ clear: true }` for a see-through background, `{ exact: true }` for export.
 - `plan`, `total` handle timing. `hit`, `project`, `back` convert between screen and map. `fit`, `fitPts` choose a camera.
 
@@ -135,7 +178,7 @@ Things that will catch you out:
 - **Hand-drawn circles and arrows change shape 12 times a second,** on purpose.
 - **Names stay put on the map.** Their place is worked out from the shot's resting camera, never from the moving one. A country whose usual name spot is out of frame is named in the roomiest part that is in it.
 
-What stage 1 changed in how a clip behaves, for the owner to confirm at the gate:
+What stage 1 changed in how a clip behaves. The owner has not commented on these:
 
 - A **pan in a shot longer than 7 seconds** glides for most of the shot, at a steady speed. It used to finish in 3.2 seconds however long the shot was, so a slow pan was impossible.
 - Markers and labels set to appear **while the camera moves** pop up as the camera reaches them.

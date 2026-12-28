@@ -10,7 +10,7 @@ Read `AGENTS.md` first. Finish one stage, stop at its gate, and let the owner de
 
 **Goal:** real clips on the owner's Resolve timeline before any app is built.
 
-**Status:** tasks 1.1 to 1.5 are built. The gate is open: the owner has not judged the clips yet, and nobody has imported one into Resolve.
+**Status:** done. On 28 December 2026 the owner said to go on to stage 2. They gave no notes on single clips, and nobody has recorded importing one into Resolve.
 
 | # | Task | Done when |
 |---|---|---|
@@ -38,6 +38,8 @@ Read `AGENTS.md` first. Finish one stage, stop at its gate, and let the owner de
 
 **Goal:** the owner makes a clip from start to finish without help.
 
+**Status:** tasks 2.1 to 2.8 are built, and every check below passes in the tests. Nothing was cut. The gate is open: the owner has not made their two clips yet.
+
 | # | Task | Done when |
 |---|---|---|
 | 2.1 | Create the Mac app. Electron is the suggested choice, because the engine has only been tested in Chrome. | It opens on an Apple Silicon Mac and works offline |
@@ -52,6 +54,8 @@ Read `AGENTS.md` first. Finish one stage, stop at its gate, and let the owner de
 **If this stage drags, cut in this order:** marker sizes, dashed lines, then the car and person icons for routes. Do not cut route editing or panning.
 
 **Gate (the owner decides):** they make two clips for real script lines, each in under 10 minutes. One has a route with at least three stops. Write down every place they hesitate.
+
+**Where the owner hesitated:** nothing yet. Fill this in at the gate.
 
 ---
 
