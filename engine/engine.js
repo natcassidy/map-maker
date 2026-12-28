@@ -238,21 +238,21 @@
     ctx.strokeStyle = K.border; ctx.lineWidth = 1.1 * u; ctx.stroke(land); ctx.stroke(coast); ctx.setLineDash([5 * u, 4 * u]); ctx.stroke(doubt); ctx.setLineDash([]);
     drawRivers(ctx, T, cam.deg, u, K.river, 1);
     lakesIn(T, cam.deg, u).forEach(function (o) { ctx.globalAlpha = o.a; ctx.fillStyle = K.water; ctx.fill(o.p, 'evenodd'); ctx.strokeStyle = K.coast; ctx.lineWidth = (.4 + .4 * soft((80 - cam.deg) / 40)) * u; ctx.stroke(o.p); }); ctx.globalAlpha = 1;
-    if (K.fold) paperFolds(ctx, k, cx, cy, w, h, u, cam.deg);
+    if (K.fold) paperFolds(ctx, k, cx, cy, w, h, u, 1);
     if (K.paper) paperGrain(ctx, k, cx, cy, w, h, u, K.paper);
     want = [look, W, H, w, REL.top, SH.id === null].join();
     return (cv.__b = { c: c, cam: { lon: cam.lon, lat: cam.lat, deg: cam.deg }, k: k, w: w, h: h, sig: want });
   }
 
   function inkOn(h) { var v = parseInt(h.slice(1), 16); return .299 * (v >> 16) + .587 * (v >> 8 & 255) + .114 * (v & 255) > 135; }
-  function paperFolds(ctx, k, cx, cy, w, h, u, deg) {
+  function paperFolds(ctx, k, cx, cy, w, h, u, much) {
     function crease(p, vert, a) {
       var s = 24 * u, g = vert ? ctx.createLinearGradient(p - s, 0, p + s, 0) : ctx.createLinearGradient(0, p - s, 0, p + s);
       g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.47, 'rgba(40,28,10,' + .15 * a + ')'); g.addColorStop(.5, 'rgba(255,250,235,' + .4 * a + ')'); g.addColorStop(.56, 'rgba(255,250,235,' + .1 * a + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = g; if (vert) ctx.fillRect(p - s, 0, 2 * s, h); else ctx.fillRect(0, p - s, w, 2 * s);
     }
-    var x, y; for (x = -200; x <= 200; x += 26) { var q = (mx(x + 1.5) - cx) * k + w / 2; if (q > -40 && q < w + 40) crease(q, 1, 1); }
-    for (y = -2.4; y <= 2.4; y += .46) { q = (y - .03 - cy) * k + h / 2; if (q > -40 && q < h + 40) crease(q, 0, 1); }
+    var x, y; for (x = -200; x <= 200; x += 26) { var q = (mx(x + 1.5) - cx) * k + w / 2; if (q > -40 && q < w + 40) crease(q, 1, much); }
+    for (y = -2.4; y <= 2.4; y += .46) { q = (y - .03 - cy) * k + h / 2; if (q > -40 && q < h + 40) crease(q, 0, much); }
   }
   /* ---- hand-drawn pen ---- */
   function pen(ctx, pts, p, width, color, seed) {
@@ -390,7 +390,7 @@
         if (fill) {
           if (K.glow) { g.save(); g.shadowColor = col; g.shadowBlur = 34 * u * fill; g.globalAlpha = fill * .8; g.fillStyle = col; g.fill(all, 'evenodd'); g.restore(); }
           g.save(); g.clip(all, 'evenodd'); g.globalAlpha = fill * K.hla; g.fillStyle = col; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
-          if (!sc.clear) { shade(g, k, cx, cy, w, h, { relief: K.relief * fill * .9 }); if (K.paper) paperGrain(g, k, cx, cy, w, h, u, K.paper * fill); if (K.fold && fill > .5) paperFolds(g, k, cx, cy, w, h, u, cam.deg); }
+          if (!sc.clear) { shade(g, k, cx, cy, w, h, { relief: K.relief * fill * .9 }); if (K.paper) paperGrain(g, k, cx, cy, w, h, u, K.paper * fill); if (K.fold) paperFolds(g, k, cx, cy, w, h, u, fill); }
           drawRivers(g, T, cam.deg, u, 'rgba(255,255,255,.8)', fill * .5, near);
           g.globalAlpha = fill * .5; g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 9 * u; g.stroke(path(edge, T)); g.restore();
         }
