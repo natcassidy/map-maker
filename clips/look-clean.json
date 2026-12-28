@@ -1,0 +1,106 @@
+{
+ "name": "Zurich to Venice",
+ "look": "clean",
+ "shots": [
+  {
+   "id": 1,
+   "name": "The Alps",
+   "secs": 2,
+   "cam": {
+   "lon": 9,
+   "lat": 46.5,
+   "deg": 26
+   },
+   "names": [],
+   "marks": []
+  },
+  {
+   "id": 2,
+   "name": "Switzerland and Italy",
+   "secs": 4,
+   "cam": {
+   "lon": 10.2,
+   "lat": 45.6,
+   "deg": 15
+   },
+   "names": [],
+   "marks": [
+   {
+    "id": 21,
+    "kind": "hl",
+    "name": "Highlight Switzerland",
+    "keys": [
+     "CHE"
+    ],
+    "when": "after"
+   },
+   {
+    "id": 22,
+    "kind": "hl",
+    "name": "Highlight Italy",
+    "keys": [
+     "ITA"
+    ],
+    "when": "after",
+    "color": "#2F9E83"
+   }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "By train",
+   "secs": 7,
+   "cam": {
+   "lon": 10.6,
+   "lat": 46,
+   "deg": 10.5
+   },
+   "names": [],
+   "marks": [
+   {
+    "id": 31,
+    "kind": "line",
+    "name": "Route to Venice",
+    "rider": "train",
+    "follow": false,
+    "when": "moving",
+    "pts": [
+     [
+      8.54,
+      47.38
+     ],
+     [
+      8.62,
+      46.65
+     ],
+     [
+      9.02,
+      46.0
+     ],
+     [
+      9.19,
+      45.46
+     ],
+     [
+      10.99,
+      45.44
+     ],
+     [
+      12.32,
+      45.44
+     ]
+    ],
+    "names": [
+     "Zurich",
+     "",
+     "",
+     "Milan",
+     "Verona",
+     "Venice"
+    ],
+    "dash": true
+   }
+   ]
+  }
+ ]
+}

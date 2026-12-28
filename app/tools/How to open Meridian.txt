@@ -1,0 +1,14 @@
+How to open Meridian for the first time
+
+1. Drag Meridian onto the Applications folder, in the window this file came in.
+2. Open your Applications folder and double-click Meridian.
+3. Your Mac says it could not check the app. That is because Meridian is not yet
+   registered with Apple. Click Done. Do not click Move to Bin.
+4. Open System Settings, then Privacy & Security. Scroll down to Security.
+   It says that Meridian was blocked. Click Open Anyway, and Open Anyway again.
+   Your Mac may ask for your password or your fingerprint.
+
+After that a double-click is enough. A newer version of Meridian asks once more.
+
+Meridian needs a Mac with an Apple chip (M1 or later). It works without the internet.
+Your maps stay on your computer. Your videos go into your Movies folder.

@@ -33,6 +33,21 @@ jobs:
       - name: Keep the app
         uses: actions/upload-artifact@v4
         with: { name: 'Meridian for Mac (${{ matrix.os }})', path: app/release/Meridian.dmg, retention-days: 30, if-no-files-found: error }
+      - name: Open it the way a new owner would
+        # From the disk image into Applications, marked as downloaded. Not registered with Apple, so the Mac is expected to refuse once.
+        # Nobody can click "Open Anyway" in System Settings here, so the mark is taken off by command instead. The clicks themselves are not tested.
+        env: { MERIDIAN_HOME: '${{ runner.temp }}/new-owner' }
+        run: |
+          at=$(mktemp -d); hdiutil attach release/Meridian.dmg -mountpoint "$at" -nobrowse -quiet; ls "$at"; ditto "$at/Meridian.app" /Applications/Meridian.app; hdiutil detach "$at" -quiet
+          codesign --verify --deep --strict --verbose=1 /Applications/Meridian.app
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;$(uuidgen)" /Applications/Meridian.app
+          spctl --assess --type execute --verbose=2 /Applications/Meridian.app && echo 'The Mac opens it at once.' || echo 'As expected: the Mac wants Open Anyway first.'
+          xattr -dr com.apple.quarantine /Applications/Meridian.app
+          open -n /Applications/Meridian.app --env MERIDIAN_HOME="$MERIDIAN_HOME"
+          for i in $(seq 1 60); do [ "$(ls "$MERIDIAN_HOME/Meridian/Maps" 2>/dev/null | grep -c '^example-[a-z0-9]*.json$')" = 4 ] && break; sleep 1; done
+          ls "$MERIDIAN_HOME/Meridian/Maps"; [ "$(ls "$MERIDIAN_HOME/Meridian/Maps" | grep -c '^example-[a-z0-9]*.json$')" = 4 ]
+          pgrep -f /Applications/Meridian.app/Contents/MacOS/Meridian; osascript -e 'quit app "Meridian"' || true
+          for i in $(seq 1 20); do pgrep -f /Applications/Meridian.app/Contents/MacOS/Meridian >/dev/null || break; sleep 1; done; pkill -f /Applications/Meridian.app || true
       - name: Try the finished app
         run: mkdir -p "$MERIDIAN_PICTURES"; npm test
       - name: Make a 15 second video in 4K

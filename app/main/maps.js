@@ -31,7 +31,7 @@ export class Maps {
   async write(map, n) {
     if (n < this.turn[map.id]) return; /* a newer one is already waiting, or was written as the window closed */
     const to = this.file(map.id), next = to + '.new', f = await fs.promises.open(next, 'w');
-    try { await f.writeFile(this.text(map)); await f.sync(); } finally { await f.close(); }
+    try { await f.writeFile(this.text(map)); await f.sync(); } catch (e) { fs.rmSync(next, { force: true }); throw e; } finally { await f.close(); }
     if (n < this.turn[map.id]) { fs.rmSync(next, { force: true }); return; }
     this.keepPrevious(map.id); fs.renameSync(next, to);
   }

@@ -38,7 +38,7 @@ Read `AGENTS.md` first. Finish one stage, stop at its gate, and let the owner de
 
 **Goal:** the owner makes a clip from start to finish without help.
 
-**Status:** tasks 2.1 to 2.8 are built, and every check below passes in the tests. Nothing was cut. The gate is open: the owner has not made their two clips yet.
+**Status:** done. Tasks 2.1 to 2.8 are built, and every check below passes in the tests. Nothing was cut. On 28 December 2026 the owner said to go on to the last stage. They did not report making the two clips.
 
 | # | Task | Done when |
 |---|---|---|
@@ -55,13 +55,15 @@ Read `AGENTS.md` first. Finish one stage, stop at its gate, and let the owner de
 
 **Gate (the owner decides):** they make two clips for real script lines, each in under 10 minutes. One has a route with at least three stops. Write down every place they hesitate.
 
-**Where the owner hesitated:** nothing yet. Fill this in at the gate.
+**Where the owner hesitated:** they gave no list. If they remember something later, it goes here and is fixed first.
 
 ---
 
 ## Stage 3: Make it dependable
 
 **Goal:** the owner would trust it on deadline night.
+
+**Status:** built, and waiting for people. See the table under it.
 
 | # | Task | Done when |
 |---|---|---|
@@ -73,6 +75,38 @@ Read `AGENTS.md` first. Finish one stage, stop at its gate, and let the owner de
 | 3.6 | Long clips, 4K, full disk, cancelled exports, sleep during export. | No broken files are left behind, and messages are in plain English |
 | 3.7 | Package it as an app that opens with a double-click. | It opens on a Mac that has never run it. Ask the owner first if signing needs a paid Apple account |
 | 3.8 | Watch two or three real YouTubers use it, without helping. | Notes are written up and the worst problems are fixed |
+
+| # | Where it stands |
+|---|---|
+| 3.1 | Nothing to work from: the owner gave no list |
+| 3.2 | Built. Laid over the whole map by a program, the two line up to a fiftieth of a pixel. **Not tried in Resolve** |
+| 3.3 | Built and tested. **Whether Resolve picks up a replaced file by itself is not tried** |
+| 3.4 | Built and tested: the picture is still there after the original is deleted |
+| 3.5 | Built. **Waits for the owner to approve `clips/look-*.json`** |
+| 3.6 | Built and tested: full disk, cancel, sleep, a lost graphics chip, the longest clip in 4K |
+| 3.7 | On GitHub's Macs it installs from the disk image, the Mac refuses it as expected, and it opens once the "downloaded" mark is taken off with a command. **Nobody has clicked "Open Anyway" yet, on any Mac. A plain double-click needs a paid Apple account: the owner decides** |
+| 3.8 | **To do, with real people.** The sheet is below |
+
+### Watching someone use it (task 3.8)
+
+Sit beside them, or share a screen. Say only this: *"Here is an app that makes map clips. Please say out loud what you are thinking. I can't help, but nothing you do is wrong."* Do not point, and do not finish their sentences.
+
+Ask them for three things, one at a time:
+
+1. "Make a clip that zooms in on a country you have made a video about."
+2. "Make a clip of a journey with at least one stop on the way, and a marker at the end."
+3. "Your editor says the clip is too long, and a name is spelled wrong. Fix both and get the new version onto your timeline."
+
+| Write down | Person 1 | Person 2 | Person 3 |
+|---|---|---|---|
+| Minutes for 1, 2 and 3 | | | |
+| Every place they stopped for more than 5 seconds, and what they looked at | | | |
+| Words they misread or asked about | | | |
+| What they tried that did nothing | | | |
+| Did clip 2 have a route and a marker, without help? | | | |
+| "Would you use this in a video?" Their own words | | | |
+
+What two people stumble on is a fault in the app, not in the people. Fix those first.
 
 **Gate (the owner decides):** those YouTubers each make a clip with a route and a marker without help, and the owner has used a clip in a published video.
 

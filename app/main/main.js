@@ -1,5 +1,5 @@
 /* Starts the app: one window, the menus, and the link between the screens and the files on this computer. */
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, protocol, session, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -14,7 +14,7 @@ const FFMPEG = app.isPackaged ? path.join(process.resourcesPath, 'ffmpeg') : pat
 const test = process.env.MERIDIAN_HOME;
 app.setName('Meridian');
 app.setPath('userData', test ? path.join(test, 'Meridian') : path.join(app.getPath('appData'), 'Meridian'));
-const movies = () => { if (!test) return app.getPath('videos'); const d = path.join(test, 'Movies'); fs.mkdirSync(d, { recursive: true }); return d; };
+const movies = () => { if (!test) return app.getPath('videos'); const d = process.env.MERIDIAN_MOVIES || path.join(test, 'Movies'); fs.mkdirSync(d, { recursive: true }); return d; };
 
 if (process.platform === 'linux') { app.commandLine.appendSwitch('use-angle', 'swiftshader'); app.commandLine.appendSwitch('enable-unsafe-swiftshader'); app.commandLine.appendSwitch('disable-accelerated-2d-canvas'); } /* only for tests: the build machine has no graphics chip */
 
@@ -52,6 +52,12 @@ function open() {
   win.loadURL('map://app/ui/index.html');
 }
 
+/* The Mac reads kinds of picture a browser cannot: photos from an iPhone (HEIC), TIFF, most camera files, Photoshop. It would also draw a preview of a letter or a song, so look at what the file really is. */
+function photo(file) {
+  const b = Buffer.alloc(12), f = fs.openSync(file, 'r'); try { fs.readSync(f, b, 0, 12, 0); } finally { fs.closeSync(f); }
+  return (b.toString('latin1', 4, 8) === 'ftyp' && /^(hei|hev|mif1|msf1|avif|crx)/.test(b.toString('latin1', 8, 12))) || ['49492a00', '4d4d002a', '38425053'].includes(b.toString('hex', 0, 4));
+}
+
 /* A half-made video is lost if the app closes, so ask first. */
 function mayLeave() {
   if (!video || !video.busy) return true;
@@ -62,7 +68,8 @@ function mayLeave() {
 /* Every way out of the app comes through here: the last change is on disk before the window closes. */
 async function leave() {
   if (asked) return; asked = true; if (!mayLeave()) { asked = false; return; }
-  const saved = new Promise((r) => { ipcMain.once('left', r); tell('leave'); }); await Promise.race([saved.then(() => maps.queue), new Promise((r) => { setTimeout(r, win ? 3000 : 0); })]); /* a screen that hangs may not keep the app open */
+  const saved = new Promise((r) => { ipcMain.once('left', (_, wrong) => r(wrong)); tell('leave'); }), wrong = await Promise.race([saved, new Promise((r) => { setTimeout(r, win ? 3000 : 0); })]); await Promise.race([maps.queue, new Promise((r) => { setTimeout(r, 3000); })]); /* a screen that hangs may not keep the app open */
+  if (wrong && win && dialog.showMessageBoxSync(win, { type: 'warning', message: 'Your last change is not saved.', detail: wrong + ' If you quit now, that change is lost.', buttons: ['Go back', 'Quit anyway'], defaultId: 0, cancelId: 0 }) === 0) { asked = false; return; }
   leaving = true; video.stop(); app.quit();
 }
 
@@ -85,7 +92,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_, __, answer) => answer(false));
 
   maps = new Maps(path.join(app.getPath('userData'), 'Maps'));
-  video = new Video({ scratch: path.join(app.getPath('userData'), 'Unfinished videos'), movies, ffmpeg: FFMPEG, onChange: (job) => { tell('video', job); if (win) win.setProgressBar(job.state === 'making' ? job.done : -1); } });
+  video = new Video({ scratch: path.join(app.getPath('userData'), 'Unfinished videos'), record: path.join(app.getPath('userData'), 'Videos.json'), movies, ffmpeg: FFMPEG, onChange: (job) => { tell('video', job); if (win) win.setProgressBar(job.state === 'making' ? job.done : -1); } });
 
   ipcMain.handle('maps:list', () => maps.list());
   ipcMain.handle('maps:save', (_, map) => maps.save(map));
@@ -94,6 +101,9 @@ app.whenReady().then(() => {
   ipcMain.handle('video:make', (_, order) => video.make(order));
   ipcMain.handle('video:cancel', () => video.cancel());
   ipcMain.handle('video:job', () => video.job);
+  ipcMain.handle('video:names', (_, o) => video.names(o));
+  ipcMain.handle('video:show', () => { const f = video.job.file; if (f && fs.existsSync(f)) shell.showItemInFolder(f); else shell.openPath(movies()); });
+  ipcMain.handle('picture:read', async (_, file) => { if (!photo(file)) throw new Error('not a picture'); return (await nativeImage.createThumbnailFromPath(file, { width: 1024, height: 1024 })).toDataURL(); });
   menu(); open();
 });
 app.on('activate', () => { if (!win && app.isReady()) open(); });

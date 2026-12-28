@@ -1,0 +1,84 @@
+{
+ "name": "The Baltic states",
+ "look": "news",
+ "shots": [
+  {
+   "id": 1,
+   "name": "Europe",
+   "secs": 2,
+   "cam": {
+    "lon": 12,
+    "lat": 57.5,
+    "deg": 54
+   },
+   "names": [],
+   "marks": []
+  },
+  {
+   "id": 2,
+   "name": "Three countries",
+   "secs": 6,
+   "cam": {
+    "lon": 21,
+    "lat": 57,
+    "deg": 34
+   },
+   "names": [],
+   "marks": [
+    {
+     "id": 21,
+     "kind": "hl",
+     "name": "Highlight Estonia",
+     "keys": [
+      "EST"
+     ],
+     "when": "after"
+    },
+    {
+     "id": 22,
+     "kind": "hl",
+     "name": "Highlight Latvia",
+     "keys": [
+      "LVA"
+     ],
+     "when": "after"
+    },
+    {
+     "id": 23,
+     "kind": "hl",
+     "name": "Highlight Lithuania",
+     "keys": [
+      "LTU"
+     ],
+     "when": "after"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "Tallinn",
+   "secs": 4,
+   "cam": {
+    "lon": 24.5,
+    "lat": 59.2,
+    "deg": 11
+   },
+   "names": [
+    "FIN"
+   ],
+   "marks": [
+    {
+     "id": 31,
+     "kind": "icon",
+     "name": "Marker: Tallinn",
+     "icon": "fort",
+     "text": "Tallinn",
+     "lon": 24.75,
+     "lat": 59.44,
+     "when": "after",
+     "size": 1.2
+    }
+   ]
+  }
+ ]
+}

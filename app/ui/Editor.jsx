@@ -20,7 +20,7 @@ export class Editor extends Component {
       name: m.name, look: m.look, shots: copyShots(m.shots), sel, mark: props.how === 'edit' ? (m.shots[sel].marks[0] || {}).id || null : null, t: this.endOf(sel, m.shots),
       playing: false, solo: false, started: {}, past: [], future: [],
       tool: 'move', menu: null, free: null, draft: null, pt: null, asking: false, video: false, len: null, short: null,
-      icon: 'pin', pstyle: 'label', rider: '', parts: false, /* parts: the Highlight tool picks states and provinces instead of countries */
+      kind: 'map', icon: 'pin', pstyle: 'label', rider: '', parts: false, /* parts: the Highlight tool picks states and provinces instead of countries */
     };
     this.told = props.how === 'fresh' ? null : this.state; /* what is already saved. A map made by one of the sentences is new, so it is saved at once */
     window.app = this; /* for tests */
@@ -40,7 +40,7 @@ export class Editor extends Component {
   }
   report() { /* anything that changed the map is handed up, to be saved */
     const { shots, name, look } = this.state, t = this.told; if (t && t.shots === shots && t.name === name && t.look === look) return;
-    this.told = { shots, name, look }; this.props.onChange({ id: this.props.map.id, name, look, shots });
+    this.told = { shots, name, look }; this.past = this.props.job; /* what Make video said last is about an older version now */ this.props.onChange({ id: this.props.map.id, name, look, shots });
   }
 
   /* ---- drawing ---- */
@@ -52,7 +52,7 @@ export class Editor extends Component {
     this.draw(); clearTimeout(this.lazy); this.lazy = setTimeout(() => { const { shots, look } = this.state; let id = look, end = 0; shots.forEach((s) => { end += s.secs; id += JSON.stringify(s); picture(this.refs_['c' + s.id], id, shots, end - .01, look, true); }); }, 60);
   }
   scene(t) {
-    const S = this.state, f = this.C.frame(S.shots, t, S.look);
+    const S = this.state, f = this.C.frame(S.shots, t, S.look, { clear: this.clear() });
     if (S.free && !S.playing) { f.cam = { ...S.free, tilt: S.shots[S.sel].still ? 0 : this.C.tiltFor(S.free.deg) }; f.names = []; }
     if (S.draft && !S.playing) { const add = this.hp ? [this.hp] : [], pts = S.draft.pts.concat(add), names = S.draft.names.concat(add.map(() => '')); if (pts.length === 1) { pts.push([pts[0][0] + f.cam.deg / 1e4, pts[0][1]]); names.push(''); } f.marks = f.marks.concat([{ id: -1, kind: 'line', pts, names, p: 1 }]); }
     return f;
@@ -61,6 +61,7 @@ export class Editor extends Component {
     const c = this.refs_.stage; if (!c || this.dead) return null; const f = this.scene(t); this.cam = f.cam; this.shown = f.marks.filter((m) => m.id !== -1); this.C.render(c, f); this.extras();
     if (this.refs_.scrub) this.refs_.scrub.value = f.t; this.state.shots.forEach((s, i) => { const b = this.refs_['b' + s.id]; if (b) b.style.width = (this.state.playing ? (i < f.shot ? 100 : i === f.shot ? f.local * 100 : 0) : 0) + '%'; }); return f;
   }
+  clear() { return this.state.video && this.state.kind === 'clear' && this.props.job.state !== 'making'; } /* while the Make video sheet is open, the map shows what will be in the file */
   endOf(i, shots = this.state.shots) { return shots.slice(0, i + 1).reduce((a, s) => a + s.secs, 0) - .01; }
   total() { return this.C.total(this.state.shots); }
 
@@ -173,7 +174,7 @@ export class Editor extends Component {
   spot(p) { const c = near(this.cam, p); return c ? { ll: [c.lon, c.lat], name: c.name } : { ll: this.back(p), name: '' }; } /* a city if one is under the pointer, else that exact place */
   hitLine(m, p, r) {
     const T = this.C.trace(FRAME, this.cam, m); let b = null, bd = r;
-    for (let j = 1; j < T.length; j++) { const a = T[j - 1], c = T[j], dx = c[0] - a[0], dy = c[1] - a[1], t = within(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), x = a[0] + dx * t, y = a[1] + dy * t, d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; b = { seg: m.pts.length === 2 ? 0 : Math.floor((j - 1) / 16), x, y }; } }
+    for (let j = 1; j < T.length; j++) { const a = T[j - 1], c = T[j], dx = c[0] - a[0], dy = c[1] - a[1], t = within(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), x = a[0] + dx * t, y = a[1] + dy * t, d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; b = { seg: m.pts.length === 2 ? 0 : Math.floor((j - 1) * (m.pts.length - 1) / (T.length - 1)), x, y }; } }
     return b;
   }
   points(m) { const T = this.C.trace(FRAME, this.cam, m), z = m.pts.length - 1; return m.pts.map((_, i) => T[Math.round(i * (T.length - 1) / z)]); } /* where a route's own points are on screen */
