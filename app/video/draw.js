@@ -34,7 +34,7 @@ ipcRenderer.on('video:collect', attempt(async (e, { clear, w, h, fps, frames, ou
   const hand = () => { while (idle.length && next < frames && next - written < ahead) idle.shift().postMessage(next++); }; /* never so far ahead that frames fill the memory */
   let wake; const news = () => { if (wake) wake(); }; ended.then(news); let over = false; ended.then(() => { over = true; news(); });
   /* If nothing happens for two minutes, say so, instead of a bar that never moves. Counted in small steps, so a computer that slept for hours is not "stuck". */
-  let quiet = 0, stuck = false; setInterval(() => { if (last && ++quiet > 24) { stuck = true; news(); } }, 5000); const moved = () => { const now = performance.now(); if (last) busy += Math.min(now - last, 10000); last = now; quiet = 0; };
+  let quiet = 0, stuck = false; setInterval(() => { if (last && ++quiet > 24) { stuck = true; news(); } }, 5000); const moved = () => { const now = performance.now(), gap = last ? now - last : 0, usual = written > 1 ? busy / (written - 1) : gap; busy += gap > Math.max(3000, usual * 6) ? usual : gap; last = now; quiet = 0; }; /* a sleep counts as one ordinary frame, or the time left would jump */
   ports.forEach((p) => { p.onmessage = ({ data }) => { if (data.hello) last = last || performance.now(); else done.set(data.i, data.px); idle.push(p); hand(); news(); }; });
   const check = () => { if (over) throw wrong(); if (stuck) throw plainly('stuck', 'It got stuck half way. Try again.'); };
   while (written < frames) {
