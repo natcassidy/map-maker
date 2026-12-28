@@ -1,0 +1,27 @@
+name: Mac app
+# Builds the app on a real Apple Silicon Mac and tries it there. Free, because this repository is public.
+on:
+  push:
+    paths: ['app/**', 'engine/**', '.github/workflows/mac-app.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm ci && npx install-electron
+      - name: Can a window open, and does it have a graphics chip
+        run: |
+          uname -m; sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu
+          mkdir -p /tmp/t && echo '{"name":"t","main":"m.js"}' > /tmp/t/package.json
+          cat > /tmp/t/m.js <<'J'
+          const {app,BrowserWindow}=require('electron');app.whenReady().then(async()=>{const w=new BrowserWindow({show:false,width:800,height:600});await w.loadURL('data:text/html,<canvas id=c></canvas>');console.log(process.versions.chrome,app.getPath('videos'),await w.webContents.executeJavaScript("(()=>{const g=c.getContext('webgl');return g?g.getParameter(g.VERSION)+' '+(g.getExtension('WEBGL_debug_renderer_info')?g.getParameter(37446):''):'no webgl'})()"));app.quit()});
+          J
+          node_modules/.bin/electron /tmp/t
+          file node_modules/ffmpeg-static/ffmpeg; node_modules/ffmpeg-static/ffmpeg -hide_banner -version | head -3

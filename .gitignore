@@ -7,3 +7,6 @@ prototype/test-screens/
 /data/source/
 /data/work/
 /out/
+node_modules/
+app/dist/
+app/release/
