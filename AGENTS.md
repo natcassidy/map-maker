@@ -20,7 +20,7 @@ When a gate is passed, a decision is made or a stage ends, update this section a
 - **The app is in `app/`,** on top of `engine/`. See "The app" below. `prototype/` is kept untouched, as a reference. Do not fix things in it.
 - To run it: `cd app && npm ci && npx install-electron && npm start`
 - To test it: `npm test`. The suites run side by side, and in a pretend screen where there is none.
-- To get the finished Mac app: GitHub builds and tests it on real Apple Silicon Macs after every push (Actions, "Mac app"), and keeps `Meridian.dmg` for 30 days.
+- To get the finished Mac app: GitHub builds and tests it on real Apple Silicon Macs after every push (Actions, "Mac app"), and keeps `Meridian.dmg` for 30 days. If a job is cancelled after 15 minutes without a single step, GitHub had no free Mac: that says nothing about the app, so run it again. Stage 3 has passed on macOS 26, and has not had a turn on macOS 15.
 - After changing the engine, the data or the exporter, run `python3 tools/check_geo.py`, export at least one clip that zooms and one that pans, run `tools/check_clip.py` on both (`python3 tools/check_clip.py clips/1-egypt.json out/1-egypt-1080p24.mp4`), and look at frames at full size. If you touched marks or the camera, also export one with `--clear` and run `tools/check_see_through.py whole.mp4 clear.mov`.
 - To see a test clip without the app: `python3 tools/export.py --serve`, then http://127.0.0.1:8140/engine/?clip=1-egypt
 
