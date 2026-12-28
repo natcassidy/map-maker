@@ -5,11 +5,12 @@ see-through one pushed one and two pixels each way. If the two line up, no push 
 Also: same size, same frame rate, same number of frames, a see-through background, and edges that are not darkened.
 Needs: pip install opencv-python-headless numpy"""
 import json, os, subprocess, sys
-import numpy as np
+import cv2, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from export import ffmpeg
 
 LOOK = 24  # frames compared, spread over the clip
+BOX = np.ones((5, 5), np.uint8)
 
 
 def facts(f):
@@ -42,10 +43,14 @@ def main(whole, clear):
         for way in ((1, 0), (0, 1)):  # a straight piece of border can slide along itself unseen, so each way counts only where a push makes a clear difference
             row = [cost[way[0] * k, way[1] * k] for k in range(-2, 3)]
             if min(row[0], row[4]) > 1.08 * min(row): off.append((int(np.argmin(row)) - 2, .5 * (row[1] - row[3]) / max(1e-6, row[1] + row[3] - 2 * row[2])))
-        edge = (al > .1) & (al < .9); dark.append((float(np.abs(al[edge] * c[edge] + (1 - al[edge]) * f[edge] - f[edge]).mean()), float(np.abs(c[edge] + (1 - al[edge]) * f[edge] - f[edge]).mean())))
+        # a real edge has solid colour on one side and nothing on the other; the inside of a country that is fading in, or shows the footage through, is no edge
+        s = solid.astype(np.uint8); edge = (al > .1) & (al < .9) & (cv2.dilate(s, BOX) > 0) & (cv2.dilate((al < .03).astype(np.uint8), BOX) > 0)
+        beside = cv2.boxFilter((c * s).astype(np.float32), -1, (5, 5), normalize=False) / np.maximum(cv2.boxFilter(s.astype(np.float32), -1, (5, 5), normalize=False), 1)
+        if edge.sum() > 200: dark.append((float(np.abs(c[edge] - beside[edge]).mean()), float(np.abs(c[edge] - al[edge] * beside[edge]).mean())))
     off = np.array(off); ok("something to compare", len(off) >= 6, f"{seen} frames, {len(off)} measurements"); ok("the background is see-through", min(empty) > .2, f"{min(empty):.0%} of the picture or more is empty")
     # shading beside a line that is still being drawn pulls a single frame by up to .17; a slip of half a pixel gave .59 at worst and .19 usually, so it is caught
-    if len(off): ok("lines up exactly", (off[:, 0] == 0).all() and np.abs(off[:, 1]).max() < .25 and np.median(np.abs(off[:, 1])) < .05, f"worst {np.abs(off[:, 1]).max():.2f} of a pixel, usual {np.median(np.abs(off[:, 1])):.2f}"); d = np.array(dark).mean(0); ok("edges are not darkened", d[0] < d[1], f"{d[0]:.1f} off as straight alpha, {d[1]:.1f} if mixed with black")
+    if len(off): ok("lines up exactly", (off[:, 0] == 0).all() and np.abs(off[:, 1]).max() < .25 and np.median(np.abs(off[:, 1])) < .05, f"worst {np.abs(off[:, 1]).max():.2f} of a pixel, usual {np.median(np.abs(off[:, 1])):.2f}")
+    d = np.array(dark).mean(0) if dark else (0, 0); ok("edges are not darkened", d[0] < d[1] / 4, f"{d[0]:.1f} levels away from the solid colour beside them; darkened ones would be {d[1]:.1f}" if d[0] < d[1] else "they are mixed with black")
     return bad
 
 
