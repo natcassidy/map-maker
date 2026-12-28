@@ -1,0 +1,5 @@
+{ "name": "Zoom in on Egypt", "look": "field", "shots": [
+  { "id": 1, "name": "North Africa", "secs": 2.5, "cam": { "lon": 24, "lat": 25, "deg": 96 }, "names": ["DZA", "LBY", "SAU", "SDN"], "marks": [] },
+  { "id": 2, "name": "Egypt", "secs": 6, "cam": { "lon": 31.2, "lat": 26.6, "deg": 27 }, "names": ["LBY", "SAU", "SDN"], "marks": [
+    { "id": 21, "kind": "hl", "name": "Highlight Egypt", "keys": ["EGY"], "when": "after" },
+    { "id": 22, "kind": "icon", "name": "Marker: Cairo", "icon": "capital", "text": "Cairo", "lon": 31.24, "lat": 30.04, "when": "after" } ] } ] }

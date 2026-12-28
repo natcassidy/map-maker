@@ -1,0 +1,9 @@
+.DS_Store
+__pycache__/
+*.pyc
+node_modules/
+prototype/test-screens/
+# map data: downloaded sources and anything rendered from them
+/data/source/
+/data/work/
+/out/

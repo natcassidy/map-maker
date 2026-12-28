@@ -1,0 +1,530 @@
+/* The map drawing engine. No dependencies. Grown from prototype/engine.js in stage 1.
+   MapCore.load(folder) reads the map data once. frame() works out one moment, ready() fetches what that moment needs,
+   render() draws it. The same clip and time always give the same picture: the exporter relies on that. */
+(function () {
+  var D = Math.PI / 180, F = 1.6; /* F: camera distance in frame widths */
+  function mx(l) { return l * D; }
+  function my(l) { return -Math.log(Math.tan(Math.PI / 4 + l * D / 2)); }
+  function ilat(y) { return (2 * Math.atan(Math.exp(-y)) - Math.PI / 2) / D; }
+  function clamp(t) { return t < 0 ? 0 : t > 1 ? 1 : t; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function soft(t) { t = clamp(t); return t * t * (3 - 2 * t); }
+  function push(t) { t = clamp(t); return 1 - Math.pow(1 - soft(Math.pow(t, .82)), 1.55); } /* quick start, long settle */
+  function rnd(s) { return function () { s = (s * 16807 + 11) % 2147483647; return s / 2147483647; }; }
+
+  /* ---- geometry ---- */
+  /* Shapes live as [x, y, x, y, ...] in map units, in full precision. Each frame turns the part in view into pixels itself,
+     because letting the canvas scale map units loses precision when the camera is very close, and lines start to shiver. */
+  var PLACE = {}, EN = {}, LINES = { coast: [], borders: [], disputed: [] }, RIVER = [], LAKE = [], ready = false;
+  var COARSE = .01; /* degrees: how far the thinned outlines may stray. Used only where that is under a third of a pixel. */
+  function unpack(a, q) { var o = new Float64Array(a.length), x = 0, y = 0; for (var i = 0; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; o[i] = mx(x / q); o[i + 1] = my(y / q); } return o; }
+  function box(a) { var b = [1e9, 1e9, -1e9, -1e9]; for (var i = 0; i < a.length; i += 2) { if (a[i] < b[0]) b[0] = a[i]; if (a[i] > b[2]) b[2] = a[i]; if (a[i + 1] < b[1]) b[1] = a[i + 1]; if (a[i + 1] > b[3]) b[3] = a[i + 1]; } return b; }
+  function joined(ring, arcs) {
+    var n = 0, i, j, o, w = 0; for (i = 0; i < ring.length; i++) { var a = arcs[ring[i] < 0 ? ~ring[i] : ring[i]]; if (!a.length) return null; n += a.length - 2; }
+    o = new Float64Array(n + 2);
+    ring.forEach(function (r) { var a = arcs[r < 0 ? ~r : r], m = a.length; if (r < 0) for (j = m - 2; j > 0; j -= 2) { o[w++] = a[j]; o[w++] = a[j + 1]; } else for (j = 0; j < m - 2; j++) o[w++] = a[j]; });
+    o[w] = o[0]; o[w + 1] = o[1]; return o;
+  }
+  function addPlaces(d, fine, coarse) {
+    Object.keys(d.places).forEach(function (k) {
+      var p = d.places[k], rings = [];
+      p.polys.forEach(function (rs) { rs.forEach(function (r) {
+        var a = joined(r, fine); if (!a) return; var L = 0, cut = false, edge = Math.PI - 1e-9;
+        for (var i = 2; i < a.length; i += 2) { L += Math.hypot(a[i] - a[i - 2], a[i + 1] - a[i - 1]); if (Math.abs(a[i]) > edge && a[i] === a[i - 2]) cut = true; }
+        rings.push({ lod: [a, coarse ? joined(r, coarse) : a], b: box(a), len: L, cut: cut });
+      }); });
+      PLACE[k] = { name: p.name, at: p.at, box: [mx(p.box[0]), my(p.box[3]), mx(p.box[2]), my(p.box[1])], tint: p.tint || 0, rings: rings, state: !!p.in, of: p.in, disputed: p.disputed }; EN[k] = p.name;
+    });
+  }
+  function build(world, coarse, water) {
+    var f = world.arcs.map(function (a) { return unpack(a, world.q); }), c = coarse.arcs.map(function (a) { return unpack(a, coarse.q); });
+    addPlaces(world, f, c);
+    Object.keys(LINES).forEach(function (n) { LINES[n] = world.lines[n].map(function (i) { return { lod: [f[i], c[i]], b: box(f[i]) }; }); });
+    water.rivers.forEach(function (r) { r.lines.forEach(function (l) { var a = unpack(l, water.q); RIVER.push({ lod: [a, a], b: box(a), rank: r.rank }); }); });
+    water.lakes.forEach(function (l) { l.polys.forEach(function (rs) { var g = rs.map(function (r) { return unpack(r, water.q); }); LAKE.push({ rings: g.map(function (a) { return { lod: [a, a], b: box(a) }; }), b: box(g[0]), rank: l.rank }); }); });
+    ready = true; wake();
+  }
+  function json(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error('Could not read ' + u); return r.json(); }); }
+  function load(folder) {
+    folder = folder.replace(/\/?$/, '/'); REL.folder = folder + 'relief/';
+    return Promise.all(['world.json', 'world-coarse.json', 'water.json'].map(function (n) { return json(folder + n); }).concat(json(REL.folder + 'index.json').then(reliefIndex, function () {}))).then(function (d) { build(d[0], d[1], d[2]); });
+  }
+  function loadStates(folder) { return json(folder.replace(/\/?$/, '/') + 'states.json').then(function (d) { addPlaces(d, d.arcs.map(function (a) { return unpack(a, d.q); })); LINES.states = d.lines.borders.map(function (i) { var a = unpack(d.arcs[i], d.q); return { lod: [a, a], b: box(a) }; }); }); }
+
+  /* a window onto the flat map, w x h pixels, k pixels per map unit */
+  function pane(w, h, k, cx, cy, pad, thin) { /* thin: skip points closer together than this many pixels. Preview only: in a finished video it could make lines shiver */
+    var ex = (w / 2 + pad) / k, ey = (h / 2 + pad) / k, T = { w: w, h: h, k: k, x0: cx - ex, x1: cx + ex, y0: cy - ey, y1: cy + ey, ox: w / 2 - cx * k, oy: h / 2 - cy * k, turns: [], thin: thin ? thin * thin / k / k : 0 };
+    for (var s = -1; s <= 1; s++) if (cx - ex < Math.PI + s * 2 * Math.PI && cx + ex > -Math.PI + s * 2 * Math.PI) T.turns.push(s * 2 * Math.PI); /* the world repeats past the date line */
+    T.lod = COARSE * D * k < .35 ? 1 : 0; return T;
+  }
+  function seen(l, T) { return l.filter(function (o) { return o.b[3] > T.y0 && o.b[1] < T.y1 && T.turns.some(function (s) { return o.b[2] + s > T.x0 && o.b[0] + s < T.x1; }); }); }
+  /* add one line to a path. Stretches that stay off one side of the view collapse to their two ends, which changes nothing you can see. */
+  function put(path, o, T, lod, whole) {
+    var a = o.lod[lod === undefined ? T.lod : lod]; if (!a || a.length < 4) return;
+    T.turns.forEach(function (s) {
+      if (o.b[2] + s < T.x0 || o.b[0] + s > T.x1) return; var k = T.k, ox = T.ox + s * k, oy = T.oy, side = 0, held = -1, px = a[0], py = a[1], thin = T.thin, dx, dy;
+      for (var i = 0; i < a.length; i += 2) {
+        var x = a[i] + s, y = a[i + 1], c = whole ? 0 : (x < T.x0 ? 1 : x > T.x1 ? 2 : 0) | (y < T.y0 ? 4 : y > T.y1 ? 8 : 0);
+        if (!i) { path.moveTo(a[0] * k + ox, y * k + oy); side = c; continue; }
+        if (side & c) { side &= c; held = i; continue; }
+        if (held > 0) path.lineTo(a[held] * k + ox, a[held + 1] * k + oy); else if (thin && i < a.length - 2 && (dx = a[i] - px) * dx + (dy = y - py) * dy < thin) { side = 0; continue; }
+        path.lineTo(a[i] * k + ox, y * k + oy); side = c; held = -1; px = a[i]; py = y;
+      }
+      if (held > 0) path.lineTo(a[held] * k + ox, a[held + 1] * k + oy);
+    });
+  }
+  /* the outline of a ring without the artificial edge where the flat file cuts the world at the date line */
+  function open(o) {
+    if (!o.cut) return [o]; if (o.open) return o.open; var a = o.lod[0], out = [], q = [], e = Math.PI - 1e-9;
+    for (var i = 0; i < a.length; i += 2) { if (i && Math.abs(a[i]) > e && a[i] === a[i - 2]) { if (q.length > 2) out.push(q); q = []; } q.push(a[i], a[i + 1]); } if (q.length > 2) out.push(q);
+    return (o.open = out.map(function (z) { z = Float64Array.from(z); return { lod: [z, z], b: box(z), len: o.len }; }));
+  }
+  function path(l, T, lod) { var p = new Path2D(); l.forEach(function (o) { put(p, o, T, lod); }); return p; }
+  function inRing(a, x, y) { var c = false; for (var i = 0, j = a.length - 2; i < a.length; j = i, i += 2) if ((a[i + 1] > y) !== (a[j + 1] > y) && x < (a[j] - a[i]) * (y - a[i + 1]) / (a[j + 1] - a[i + 1]) + a[i]) c = !c; return c; }
+  function inside(key, x, y) { var c = false; x -= 2 * Math.PI * Math.round(x / 2 / Math.PI); PLACE[key].rings.forEach(function (r) { var b = r.b; if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && inRing(r.lod[0], x, y)) c = !c; }); return c; }
+  function center(key) { return PLACE[key] ? PLACE[key].at : [0, 0]; }
+  function fit(keys) {
+    var b = [1e9, 1e9, -1e9, -1e9]; keys.forEach(function (k) { var c = PLACE[k] && PLACE[k].box; if (c) b = [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[2]), Math.max(b[3], c[3])]; });
+    var w = (b[2] - b[0]) / D, h = (b[3] - b[1]) / D, deg = Math.max(9, Math.min(120, Math.max(w * 1.9, h * 16 / 9 * 1.75)));
+    return { lon: (b[0] + b[2]) / 2 / D + deg * .08, lat: ilat((b[1] + b[3]) / 2), deg: deg };
+  }
+  /* where to write a country's name: its usual spot if the shot shows it, otherwise the roomiest part of it in the frame.
+     Worked out from the shot's resting camera, so the name stays put on the map while the camera moves. */
+  var SPOT = {};
+  function spot(key, cam) {
+    if (!PLACE[key]) return null; var id = [key, cam.lon.toFixed(5), cam.lat.toFixed(5), cam.deg.toFixed(5)].join(); if (id in SPOT) return SPOT[id];
+    var k = 1 / (cam.deg * D), cx = mx(cam.lon), cy = my(cam.lat), at = PLACE[key].at, X = (mx(at[0]) - cx) * k, Y = (my(at[1]) - cy) * k;
+    if (Math.abs(X) < .43 && Math.abs(Y) < .235) return (SPOT[id] = { lon: at[0], lat: at[1] });
+    var nx = 48, ny = 27, on = [], best = null, i, j;
+    for (j = 0; j < ny; j++) { /* row by row: where the outline crosses the row, inside turns to outside */
+      var y = cy + ((j + .5) / ny - .5) * 9 / 16 / k, cut = [], n = 0;
+      PLACE[key].rings.forEach(function (r) { if (y < r.b[1] || y > r.b[3]) return; var a = r.lod[0]; for (var q = 2; q < a.length; q += 2) if ((a[q + 1] > y) !== (a[q - 1] > y)) cut.push(a[q - 2] + (a[q] - a[q - 2]) * (y - a[q - 1]) / (a[q + 1] - a[q - 1])); });
+      cut.sort(function (a, b) { return a - b; });
+      for (i = 0; i < nx; i++) { var x = cx + ((i + .5) / nx - .5) / k; x -= 2 * Math.PI * Math.round(x / 2 / Math.PI); if (!i || x < cut[n - 1]) n = 0; while (n < cut.length && cut[n] < x) n++; on.push(n % 2 === 1); }
+    }
+    for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) { if (!on[j * nx + i]) continue; var r = Math.min(i + .5, nx - i - .5, (j + .5) * 1.6, (ny - j - .5) * 1.6); for (var b = 0; b < ny; b++) for (var a = 0; a < nx; a++) if (!on[b * nx + a]) r = Math.min(r, Math.hypot(a - i, (b - j) * 1.6)); if (!best || r > best.r + .01) best = { r: r, i: i, j: j }; }
+    return (SPOT[id] = best && best.r > 2.5 ? { lon: (cx + ((best.i + .5) / nx - .5) / k) / D, lat: ilat(cy + ((best.j + .5) / ny - .5) * 9 / 16 / k), room: best.r / nx } : null);
+  }
+
+  /* ---- looks ---- */
+  var LOOKS = {
+    field: { name: 'Field notes', water: '#8DA9A4', ring: ['#97B1AB', '#A3BAB3', '#B3C7BE'], tint: ['#EADDC1', '#E6D7B8', '#EEE3CB', '#E8DBC0'], coast: '#4C4A3C', border: 'rgba(90,72,48,.42)', river: '#7D9A95', text: '#352C20', halo: 'rgba(242,231,208,.85)', hl: ['#D9902A', '#B5402A', '#2F6F66', '#33548C', '#75456F'], line: '#A92B1B', pen: '#A3200F', relief: .85, paper: .42, fold: 1, vig: .4, dim: ['#2b2a20', .2], hla: .84 },
+    night: { name: 'After dark', water: '#0B1218', ring: ['#0D171F', '#111E27', '#152833'], tint: ['#24323C', '#273842', '#212E37', '#25353F'], coast: '#6C8A99', border: 'rgba(150,180,195,.26)', river: '#111D26', text: '#D5E0E5', halo: 'rgba(12,20,27,.8)', hl: ['#EFA137', '#D9533B', '#3FA595', '#5B8FE0', '#B277C4'], line: '#8FDCF2', pen: '#FFF1D2', relief: .8, paper: .1, vig: .62, glow: 1, dim: ['#04080b', .4], hla: .86 },
+    news: { name: 'Newsprint', water: '#D9D5CB', ring: ['#D1CDC3', '#C8C4B9', '#BBB7AB'], tint: ['#F4F2EC', '#EFEDE6', '#F7F5F0', '#F1EFE8'], coast: '#1B1B1B', border: 'rgba(20,20,20,.36)', river: '#BDB9AF', text: '#191919', halo: 'rgba(246,244,238,.88)', hl: ['#D02A1E', '#2A5E9E', '#2E2E2E', '#C98A1B', '#4B7F5E'], line: '#191919', pen: '#C4180E', relief: .75, paper: .2, dots: 1, vig: .24, dim: ['#2a2926', .22], hla: .84 },
+    clean: { name: 'Clean', water: '#D5E1E9', ring: null, tint: ['#FBFCFC', '#F7F9FA'], coast: '#A9BAC6', border: 'rgba(110,132,148,.45)', river: '#C3D4DF', text: '#33424C', halo: 'rgba(255,255,255,.92)', hl: ['#2563C9', '#D9512C', '#1E8A74', '#E0A21B', '#7A4FB0'], line: '#17232D', pen: '#D9512C', relief: .5, paper: 0, vig: 0, dim: ['#8296a5', .22], hla: .84 }
+  };
+
+  /* ---- mountain shading: a pyramid of small grey pictures, 128 = flat ground ---- */
+  /* Level z has 3.75 * 2^z pixels per degree. Two neighbouring levels are always blended, so nothing pops as the camera zooms. */
+  var REL = { folder: '', have: {}, tile: {}, top: -1, world: 4, dull: [], size: 450, use: 0 }, waiting = [];
+  var waking = 0;
+  function wake() { if (!waking) waking = setTimeout(function () { waking = 0; waiting.forEach(function (f) { f(); }); }, 150); } /* pictures arrive in bursts: redraw once per burst, not once per picture */
+  function reliefIndex(d) { REL.size = d.size; REL.world = d.world; REL.dull = d.dull.map(function (c) { return [mx(c[0]), my(Math.min(85, c[1] + 15)), mx(c[0] + 15), my(Math.max(-85, c[1]))]; }); d.tiles.forEach(function (row) { var z = row[0], y = row[1]; for (var i = 2; i < row.length; i += 2) for (var x = row[i]; x <= row[i + 1]; x++) REL.have[z + '/' + x + '/' + y] = 1; REL.top = Math.max(REL.top, z); }); }
+  function tile(id) { /* loads a picture and warms its shadows and lights to match the paper */
+    var t = REL.tile[id]; if (t) { t.used = ++REL.use; return t; }
+    t = REL.tile[id] = { used: ++REL.use, c: null }; var im = new Image(); im.crossOrigin = 'anonymous';
+    t.wait = new Promise(function (done) {
+      im.onload = function () {
+        var c = document.createElement('canvas'), n = c.width = c.height = im.naturalWidth, x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); var d = x.getImageData(0, 0, n, n), p = d.data;
+        for (var i = 0; i < p.length; i += 4) { var g = p[i], a; if (g < 128) { a = 128 - g; p[i] = g + a * .2; p[i + 1] = g + a * .15; p[i + 2] = g + a * .09; } else { a = g - 128; p[i + 1] = g - a * .04; p[i + 2] = g - a * .14; } }
+        x.putImageData(d, 0, 0); t.c = c; done(); wake();
+      }; im.onerror = function () { t.bad = true; done(); }; im.src = REL.folder + id + '.webp';
+    });
+    var ids = Object.keys(REL.tile); if (ids.length > 700) ids.sort(function (a, b) { return REL.tile[a].used - REL.tile[b].used; }).slice(0, 200).forEach(function (q) { delete REL.tile[q]; });
+    return t;
+  }
+  /* Only some places have the finest levels. Round the edge of those places the sharp mountains melt into the soft ones over a few
+     degrees, so there is no seam on the map and no moment when a whole frame snaps from soft to sharp. */
+  var MELT = 2.5 * D, EDGE = {};
+  function melt(k, cx, cy, w, h) { /* how much of the sharp levels to show across the view: 1 all, 0 none, or a small see-through picture to stretch over it */
+    var T = pane(w, h, k, cx, cy, 0), near = [], n = 128, m = Math.round(n * h / w), i, j; if (REL.top <= REL.world) return 0;
+    REL.dull.forEach(function (c) { T.turns.forEach(function (s) { if (c[0] + s < T.x1 + MELT && c[2] + s > T.x0 - MELT && c[1] < T.y1 + MELT && c[3] > T.y0 - MELT) near.push([c[0] + s, c[1], c[2] + s, c[3]]); }); });
+    if (!near.length) return 1; if (!EDGE.c || EDGE.c.width !== n || EDGE.c.height !== m) { EDGE.c = document.createElement('canvas'); EDGE.c.width = n; EDGE.c.height = m; }
+    var ctx = EDGE.c.getContext('2d'), im = ctx.createImageData(n, m), most = 0;
+    for (j = 0; j < m; j++) for (i = 0; i < n; i++) {
+      var x = cx + ((i + .5) / n - .5) * w / k, y = cy + ((j + .5) / m - .5) * h / k, gap = MELT * MELT;
+      for (var q = 0; q < near.length && gap; q++) { var c = near[q], dx = Math.max(0, c[0] - x, x - c[2]), dy = Math.max(0, c[1] - y, y - c[3]); gap = Math.min(gap, dx * dx + dy * dy); }
+      var a = Math.round(255 * soft(Math.sqrt(gap) / MELT)); im.data[(j * n + i) * 4 + 3] = a; if (a > most) most = a;
+    }
+    ctx.putImageData(im, 0, 0); return most ? EDGE.c : 0;
+  }
+  function levels(k, cx, cy, w, h) { /* which levels to draw, over each other: { soft: [[level, strength]], sharp: the same, mask } */
+    var want = Math.min(REL.top, Math.max(0, Math.log(k * D / 3.75) / Math.LN2)), W = REL.world, mask = want > W ? melt(k, cx, cy, w, h) : 0;
+    function pair(v) { var lo = Math.floor(v); return [[lo, 1], [lo + 1, soft(v - lo)]].filter(function (l) { return l[1] > 0; }); }
+    if (!mask) return { soft: pair(Math.min(want, W)), sharp: [], mask: 0 };
+    if (want < W + 1) return { soft: [[W, 1]], sharp: [[W + 1, 1]], mask: mask, all: soft(want - W) };
+    return { soft: mask === 1 ? [] : [[W, 1]], sharp: pair(want), mask: mask, all: 1 };
+  }
+  function tilesFor(z, T) { /* every picture that touches the view at this level; where a level has none, its parent stands in */
+    var n = 3 * Math.pow(2, z), s = 2 * Math.PI / n, out = {}, x0 = Math.floor((T.x0 + Math.PI) / s), x1 = Math.floor((T.x1 + Math.PI) / s), y0 = Math.max(0, Math.floor((T.y0 + Math.PI) / s)), y1 = Math.min(n - 1, Math.floor((T.y1 + Math.PI) / s));
+    if (REL.top < 0) return []; if (z > REL.top) return tilesFor(REL.top, T);
+    for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var a = z, X = x, Y = y; for (;;) { var N = 3 * Math.pow(2, a), id = a + '/' + ((X % N + N) % N) + '/' + Y; if (REL.have[id]) { out[a + '/' + X + '/' + Y] = [a, X, Y, id]; break; } if (!a) break; a--; X = Math.floor(X / 2); Y = Math.floor(Y / 2); } }
+    return Object.keys(out).map(function (q) { return out[q]; }).sort(function (a, b) { return a[0] - b[0]; });
+  }
+  function need(k, cx, cy, w, h) { var T = pane(w, h, k, cx, cy, 2), o = [], L = levels(k, cx, cy, w, h); L.soft.concat(L.sharp).forEach(function (l) { o = o.concat(tilesFor(l[0], T)); }); return o; }
+  var SH = {};
+  function shading(k, cx, cy, w, h) { /* the shading for this view as one opaque grey layer, reused by the land and by highlights */
+    var id = [k, cx, cy, w, h, REL.top].join(), full = true; if (SH.id === id) return SH.a;
+    ['a', 'b', 'c'].forEach(function (n) { if (!SH[n]) SH[n] = document.createElement('canvas'); if (SH[n].width !== w || SH[n].height !== h) { SH[n].width = w; SH[n].height = h; } });
+    var T = pane(w, h, k, cx, cy, 2), m = REL.size, L = levels(k, cx, cy, w, h);
+    function lay1(cv, z) {
+      var c = cv.getContext('2d'); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.fillStyle = 'rgb(128,128,128)'; c.fillRect(0, 0, w, h); c.imageSmoothingQuality = 'high';
+      tilesFor(z, T).forEach(function (q) { var t = tile(q[3]); if (!t.c) { full = full && t.bad; return; } var s = 2 * Math.PI / (3 * Math.pow(2, q[0])) * k, g = s / m; c.drawImage(t.c, -Math.PI * k + q[1] * s + T.ox - g, -Math.PI * k + q[2] * s + T.oy - g, s + 2 * g, s + 2 * g); });
+    }
+    function over(to, from, a) { var c = to.getContext('2d'); c.globalAlpha = a; c.drawImage(from, 0, 0); c.globalAlpha = 1; }
+    function stack(cv, l) { l.forEach(function (q, i) { if (!i) lay1(cv, q[0]); else { lay1(SH.c, q[0]); over(cv, SH.c, q[1]); } }); }
+    if (!L.soft.length) stack(SH.a, L.sharp);
+    else {
+      stack(SH.a, L.soft);
+      if (L.sharp.length) {
+        stack(SH.b, L.sharp); if (L.mask !== 1) { var x = SH.b.getContext('2d'); x.globalCompositeOperation = 'destination-in'; x.imageSmoothingQuality = 'medium'; x.drawImage(L.mask, 0, 0, w, h); x.globalCompositeOperation = 'source-over'; }
+        over(SH.a, SH.b, L.all);
+      }
+    }
+    SH.id = full ? id : null; return SH.a;
+  }
+  function shade(ctx, k, cx, cy, w, h, K) { var far = Math.log(k * D / 3.75) / Math.LN2 - REL.top, a = K.relief * clamp((3.6 - far) / 2.2); if (REL.top < 0 || !a) return; /* fades out once stretched past what the data holds */ var l = shading(k, cx, cy, w, h); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a; ctx.globalCompositeOperation = 'hard-light'; ctx.drawImage(l, 0, 0); ctx.restore(); }
+
+  /* ---- paper ---- */
+  var GRAIN = {};
+  function getGrain(res) { /* a repeating sheet, 512 units across, drawn with `res` pixels per unit so it stays crisp at 4K */
+    if (GRAIN[res]) return GRAIN[res];
+    var n = 512 * res, c = document.createElement('canvas'); c.width = c.height = n; var x = c.getContext('2d'), im = x.createImageData(n, n), v = new Float32Array(n * n).fill(1), r = rnd(7), i, j;
+    [[8, .26], [32, .19], [128, .16], [512, .3], [1024, .16], [2048, .12]].forEach(function (o) {
+      var m = o[0], a = new Float32Array(m * m), s = m / n; if (m > n) return; for (i = 0; i < a.length; i++) a[i] = (110 + r() * 145) / 255;
+      var ia = new Int32Array(n), ib = new Int32Array(n), f = new Float32Array(n); for (i = 0; i < n; i++) { var t = (i + .5) * s - .5, q = Math.floor(t); f[i] = t - q; f[i] = f[i] * f[i] * (3 - 2 * f[i]); ia[i] = (q + m) % m; ib[i] = (q + 1) % m; }
+      for (j = 0; j < n; j++) { var A = ia[j] * m, B = ib[j] * m, g = f[j], w = j * n; for (i = 0; i < n; i++) { var p = a[A + ia[i]] * (1 - f[i]) + a[A + ib[i]] * f[i], z = a[B + ia[i]] * (1 - f[i]) + a[B + ib[i]] * f[i]; v[w + i] *= 1 - o[1] * (1 - (p * (1 - g) + z * g)); } }
+    });
+    for (i = 0, j = 0; i < v.length; i++, j += 4) { im.data[j] = im.data[j + 1] = im.data[j + 2] = v[i] * 255; im.data[j + 3] = 255; } x.putImageData(im, 0, 0);
+    x.globalAlpha = .1; x.strokeStyle = '#6b5a3c'; x.lineWidth = .7 * res; x.lineCap = 'round'; /* fibres, repeated across the edges so the sheet tiles */
+    for (i = 0; i < 260; i++) { var a = r() * 512, b = r() * 512, e = [r() * 16 - 8, r() * 16 - 8, r() * 30 - 15, r() * 30 - 15]; [-512, 0, 512].forEach(function (dx) { [-512, 0, 512].forEach(function (dy) { var X = a + dx, Y = b + dy; if (X < -20 || X > 532 || Y < -20 || Y > 532) return; x.beginPath(); x.moveTo(X * res, Y * res); x.quadraticCurveTo((X + e[0]) * res, (Y + e[1]) * res, (X + e[2]) * res, (Y + e[3]) * res); x.stroke(); }); }); }
+    return (GRAIN[res] = c);
+  }
+  function paperGrain(ctx, k, cx, cy, w, h, u, amt) {
+    var oct = Math.log(k / 900 / u) / Math.LN2, o = Math.floor(oct), f = oct - o, res = u > 2.1 ? 4 : u > 1.05 ? 2 : 1; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'multiply'; ctx.imageSmoothingQuality = 'high';
+    [[o, 1 - f], [o + 1, f]].forEach(function (q) {
+      if (q[1] < .002) return; var unit = k / 900 / u / Math.pow(2, q[0]) * u * 1.5, wrap = unit * 512, pt = ctx.createPattern(getGrain(res), 'repeat');
+      pt.setTransform(new DOMMatrix([unit / res, 0, 0, unit / res, (w / 2 - cx * k) % wrap, (h / 2 - cy * k) % wrap])); ctx.globalAlpha = amt * q[1]; ctx.fillStyle = pt; ctx.fillRect(0, 0, w, h);
+    });
+    ctx.restore();
+  }
+
+  /* ---- the flat map, kept and reused in live preview while the camera barely moves ---- */
+  var MW = 1.24, MH = 1.34; /* drawn a little larger than the frame: the tilt needs the extra */
+  function room(W, H, exact) { return [2 * Math.ceil(W * (exact ? 1.12 : MW) / 2), 2 * Math.ceil(H * (exact ? 1.18 : MH) / 2)]; } /* even, so the middle falls between pixels */
+  function riverRank(deg) { return 3 + 2 * Math.log(120 / deg) / Math.LN2; }
+  function drawRivers(ctx, T, deg, u, col, alpha, only) {
+    var top = riverRank(deg), by = {}; seen(RIVER, T).forEach(function (o) { if (o.rank < top + 1 && (!only || only(o))) (by[o.rank] = by[o.rank] || []).push(o); });
+    ctx.strokeStyle = col; Object.keys(by).forEach(function (r) { ctx.globalAlpha = alpha * clamp(top + 1 - r); ctx.lineWidth = u * (1 + .8 * soft((80 - deg) / 40)) * (1.08 - .04 * r); ctx.stroke(path(by[r], T)); }); ctx.globalAlpha = 1;
+  }
+  function lakesIn(T, deg, u, only) { var top = riverRank(deg) + 1; return seen(LAKE, T).filter(function (o) { return o.rank < top + 1 && (!only || only(o)) && Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]) * T.k > 2.5 * u; }).map(function (o) { return { p: path(o.rings, T), a: clamp(top + 1 - o.rank) * soft((Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]) * T.k / u - 2.5) / 4) }; }); }
+  function base(cv, cam, K, look, W, H, exact) {
+    var old = cv.__b, q = room(W, H, exact), w = q[0], h = q[1], want = [look, W, H, w, REL.top, SH.id === null].join();
+    if (old && !exact && old.sig === want) {
+      var z = old.cam.deg / cam.deg, dx = Math.abs(mx(cam.lon) - mx(old.cam.lon)) * old.k, dy = Math.abs(my(cam.lat) - my(old.cam.lat)) * old.k;
+      if (z > .985 && z < 1.07 && dx < W * .045 && dy < H * .06) return old;
+    }
+    var c = old ? old.c : document.createElement('canvas'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    var ctx = c.getContext('2d'), u = W / 1280, k = W / (cam.deg * D), cx = mx(cam.lon), cy = my(cam.lat), T = pane(w, h, k, cx, cy, 60 * u, exact ? 0 : .8);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.lineJoin = ctx.lineCap = 'round'; ctx.fillStyle = K.water; ctx.fillRect(0, 0, w, h);
+    var lands = [], all = new Path2D(); Object.keys(PLACE).forEach(function (n) { var P = PLACE[n], l; if (P.state) return; l = seen(P.rings, T); if (l.length) { var p = path(l, T); lands.push({ p: p, c: K.tint[P.tint % K.tint.length] }); all.addPath(p); } });
+    var sea = seen(LINES.coast, T), coast = path(sea, T), wide = COARSE * D * k < 2 * u ? path(sea, T, 1) : coast, land = path(seen(LINES.borders, T), T), doubt = path(seen(LINES.disputed, T), T);
+    if (K.ring) K.ring.forEach(function (q, j) { ctx.strokeStyle = q; ctx.lineWidth = u * [44, 27, 12][j]; ctx.stroke(wide); });
+    ctx.save(); ctx.translate(2.5 * u, 4 * u); ctx.strokeStyle = K.glow ? 'rgb(20,44,58)' : 'rgba(20,24,20,.28)'; ctx.lineWidth = (K.glow ? 8 : 4) * u; ctx.stroke(coast); ctx.restore();
+    ctx.strokeStyle = K.coast; ctx.lineWidth = 2.4 * u; ctx.stroke(coast);
+    ctx.fillStyle = K.tint[0]; ctx.fill(all, 'evenodd'); ctx.strokeStyle = K.tint[0]; ctx.lineWidth = 1.5; ctx.stroke(land); ctx.stroke(doubt); /* under the tints, so no water shows through the joins */
+    lands.forEach(function (o) { ctx.fillStyle = o.c; ctx.fill(o.p, 'evenodd'); });
+    ctx.save(); ctx.clip(all, 'evenodd'); shade(ctx, k, cx, cy, w, h, K); ctx.restore();
+    ctx.strokeStyle = K.border; ctx.lineWidth = 1.1 * u; ctx.stroke(land); ctx.stroke(coast); ctx.setLineDash([5 * u, 4 * u]); ctx.stroke(doubt); ctx.setLineDash([]);
+    drawRivers(ctx, T, cam.deg, u, K.river, 1);
+    lakesIn(T, cam.deg, u).forEach(function (o) { ctx.globalAlpha = o.a; ctx.fillStyle = K.water; ctx.fill(o.p, 'evenodd'); ctx.strokeStyle = K.coast; ctx.lineWidth = (.4 + .4 * soft((80 - cam.deg) / 40)) * u; ctx.stroke(o.p); }); ctx.globalAlpha = 1;
+    if (K.fold) paperFolds(ctx, k, cx, cy, w, h, u, 1);
+    if (K.paper) paperGrain(ctx, k, cx, cy, w, h, u, K.paper);
+    want = [look, W, H, w, REL.top, SH.id === null].join();
+    return (cv.__b = { c: c, cam: { lon: cam.lon, lat: cam.lat, deg: cam.deg }, k: k, w: w, h: h, sig: want });
+  }
+
+  function inkOn(h) { var v = parseInt(h.slice(1), 16); return .299 * (v >> 16) + .587 * (v >> 8 & 255) + .114 * (v & 255) > 135; }
+  function paperFolds(ctx, k, cx, cy, w, h, u, much) {
+    function crease(p, vert, a) {
+      var s = 24 * u, g = vert ? ctx.createLinearGradient(p - s, 0, p + s, 0) : ctx.createLinearGradient(0, p - s, 0, p + s);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.47, 'rgba(40,28,10,' + .15 * a + ')'); g.addColorStop(.5, 'rgba(255,250,235,' + .4 * a + ')'); g.addColorStop(.56, 'rgba(255,250,235,' + .1 * a + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; if (vert) ctx.fillRect(p - s, 0, 2 * s, h); else ctx.fillRect(0, p - s, w, 2 * s);
+    }
+    var x, y; for (x = -200; x <= 200; x += 26) { var q = (mx(x + 1.5) - cx) * k + w / 2; if (q > -40 && q < w + 40) crease(q, 1, much); }
+    for (y = -2.4; y <= 2.4; y += .46) { q = (y - .03 - cy) * k + h / 2; if (q > -40 && q < h + 40) crease(q, 0, much); }
+  }
+  /* ---- hand-drawn pen ---- */
+  function pen(ctx, pts, p, width, color, seed) {
+    var r = rnd(seed), n = pts.length, m = Math.max(2, Math.floor(n * clamp(p))), wob = [], i; for (i = 0; i < 9; i++) wob.push(r() * 6.28);
+    ctx.fillStyle = color; var L = [], R = [];
+    for (i = 0; i < m; i++) {
+      var a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, t = i / n;
+      var hw = width * (.5 + .2 * Math.sin(t * 9 + wob[0]) + .12 * Math.sin(t * 31 + wob[1])) * Math.min(1, .35 + i / 5) * Math.min(1, .45 + (n - i) / 9), j = width * .3 * Math.sin(t * 11 + wob[2]) + width * .08 * Math.sin(t * 37 + wob[3]);
+      var x = pts[i][0] - dy / l * j, y = pts[i][1] + dx / l * j; L.push([x - dy / l * hw, y + dx / l * hw]); R.push([x + dy / l * hw, y - dx / l * hw]);
+    }
+    ctx.beginPath(); L.concat(R.reverse()).forEach(function (q, i) { if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.closePath(); ctx.fill();
+  }
+  function loop(x, y, rx, ry, seed) { var r = rnd(seed), a0 = -2.3 + r() * .2, o = [], i, k1 = r() * 6; for (i = 0; i <= 160; i++) { var t = i / 160, a = a0 + t * 6.95, g = 1 + .05 * Math.sin(a * 2 + k1) + .1 * (t - .5); o.push([x + Math.cos(a) * rx * g, y + Math.sin(a) * ry * g]); } return o; }
+
+  /* ---- marker icons: original glyphs on a 24 grid, f = filled, s = stroked ---- */
+  var ICONS = {
+    pin: { n: 'Pin', f: 'M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z' },
+    city: { n: 'City', f: 'M3 21V10h5v11zM9.500 21V4h6v17zM17 21v-8h4.500v8z' },
+    capital: { n: 'Capital', f: 'M12 2.500l2.800 6.200 6.700.7-5 4.500 1.400 6.600-5.900-3.400-5.900 3.400 1.400-6.600-5-4.500 6.700-.7z' },
+    port: { n: 'Port', f: 'M12 2a2.800 2.800 0 1 0 0 5.600A2.800 2.800 0 0 0 12 2z', s: 'M12 8v13M8 11.500h8M4.500 14c.5 4.500 4 7 7.500 7s7-2.500 7.500-7' },
+    battle: { n: 'Battle', s: 'M4 4l13 13M20 4L7 17M14.500 19.500l5-5M9.500 19.500l-5-5M18 18l2.500 2.500M6 18l-2.500 2.500' },
+    fort: { n: 'Fort', f: 'M3 4h3.500v2.500H10V4h4v2.500h3.500V4H21v6l-2 1.500V21h-4.500v-4a2.500 2.500 0 0 0-5 0v4H5v-9.500L3 10z' },
+    flag: { n: 'Flag', f: 'M6 3c4-2 7 2 13 0v10c-6 2-9-2-13 0v9H4V2h2z' },
+    factory: { n: 'Factory', f: 'M3 21V11l5 3v-3l5 3v-3l2 1.200V3h4l1.500 18z' },
+    oil: { n: 'Oil', s: 'M12 3L6 21M12 3l6 18M9.700 10h4.600M7.800 15.500h8.400M4 21h16M9.700 10l6.500 5.500M14.300 10l-6.500 5.500' },
+    mountain: { n: 'Mountain', f: 'M1.500 20L9 6l4 7 2.500-3.500L22.500 20z' },
+    ship: { n: 'Ship', f: 'M2.500 14h19L19 20H5zM6 8.500h9.500V13H6zM8 4h3v3.500H8z' },
+    plane: { n: 'Plane', turn: 1, f: 'M12 1.500c1 0 1.700 1.200 1.700 3v4.700l8.300 5v2.300l-8.300-2.600v4.600l2.500 1.900V22L12 20.900 7.800 22v-1.600l2.500-1.900v-4.600L2 16.500v-2.300l8.300-5V4.500c0-1.800.7-3 1.700-3z' },
+    train: { n: 'Train', f: 'M6 3h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm.5 3v5h11V6zM8 13.200A1.400 1.400 0 1 0 8 16a1.400 1.400 0 0 0 0-2.800zm8 0a1.400 1.400 0 1 0 0 2.800 1.400 1.400 0 0 0 0-2.800z', s: 'M7.500 19l-2 3M16.500 19l2 3' },
+    car: { n: 'Car', f: 'M5.500 6h13l2.500 6v7h-3v-2H6v2H3v-7zM7 8l-1.400 3.500h12.800L17 8zM6.500 13a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600zm11 0a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600z' },
+    person: { n: 'Person', f: 'M12 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', s: 'M12 9.500V16M12 11l-4 3.500M12 11l4 3M12 16l-3 5.500M12 16l3.500 5.500' }
+  };
+  var IP = {}, IMG = {};
+  function glyph(ctx, id, x, y, size, color, rot) {
+    var g = ICONS[id] || ICONS.pin; if (!IP[id]) IP[id] = { f: g.f && new Path2D(g.f), s: g.s && new Path2D(g.s) };
+    ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.scale(size / 24, size / 24); ctx.translate(-12, -12); ctx.fillStyle = ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.lineCap = ctx.lineJoin = 'round'; if (IP[id].f) ctx.fill(IP[id].f, 'evenodd'); if (IP[id].s) ctx.stroke(IP[id].s); ctx.restore();
+  }
+  function picture(src) { var im = IMG[src]; if (!im) { im = IMG[src] = new Image(); im.wait = new Promise(function (done) { im.onload = function () { done(); wake(); }; im.onerror = done; }); im.src = src; } return im; }
+  function badge(ctx, K, id, x, y, rad, col, rot, img, clear) {
+    ctx.save(); if (!clear) { ctx.shadowColor = 'rgba(12,10,4,.45)'; ctx.shadowBlur = rad * .45; ctx.shadowOffsetY = rad * .22; }
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill(); ctx.restore();
+    if (img) { var im = picture(img);
+      if (im.complete && im.naturalWidth) { ctx.save(); ctx.beginPath(); ctx.arc(x, y, rad * .96, 0, 7); ctx.clip(); var s = 2 * rad / Math.min(im.naturalWidth, im.naturalHeight); ctx.drawImage(im, x - im.naturalWidth * s / 2, y - im.naturalHeight * s / 2, im.naturalWidth * s, im.naturalHeight * s); ctx.restore(); } }
+    else glyph(ctx, id, x, y, rad * 1.18, inkOn(col) ? '#2B2114' : '#FFFCF3', rot);
+    ctx.strokeStyle = K.glow ? '#FFF1D2' : '#FFFCF3'; ctx.lineWidth = rad * .13; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.stroke();
+  }
+  /* The named stops of a line, and which side of its dot each name goes: the side with the least line and fewest other names under it.
+     Worked out once from the shot's resting camera, so names never jump about. */
+  function stopsOf(m, width) {
+    if (!m.names) return []; var cam = m.home || fitPts(m.pts), id = [cam.lon, cam.lat, cam.deg, m.names.join('|'), !!m.rider, m.pts.join()].join(); if (stopsOf.id !== id) { stopsOf.id = id; stopsOf.o = null; } if (stopsOf.o) return stopsOf.o.map(function (s) { return Object.assign({}, s); });
+    var k = 1280 / (cam.deg * D), z = m.pts.length - 1, px = function (x, y) { return [640 + (x - mx(cam.lon)) * k, 360 + (y - my(cam.lat)) * k]; }, C = curve(m), line = [], taken = [];
+    for (var i = 0; i <= 600; i++) { var q = along(C, i / 600); line.push(px(q.x, q.y)); }
+    var out = m.pts.map(function (q, i) { return { name: m.names[i] || '', lon: q[0], lat: q[1], end: i === 0 || i === z }; }).filter(function (s) { return s.end || s.name; });
+    out.forEach(function (s, n) { var p = px(mx(s.lon), my(s.lat)), r = m.rider && n === out.length - 1 ? 24 : 11; taken.push([p[0] - r, p[1] - r, p[0] + r, p[1] + r, n]); });
+    out.forEach(function (s, n) {
+      var p = px(mx(s.lon), my(s.lat)), w = width(s.name, 20), far = m.rider && n === out.length - 1 ? 31 : 16, best = null;
+      [[0, -far - 9, .5], [0, far + 10, .5], [far, 0, 0], [-far, 0, 1], [far * .7, -far * .8 - 4, 0], [far * .7, far * .8 + 5, 0], [-far * .7, -far * .8 - 4, 1], [-far * .7, far * .8 + 5, 1]].forEach(function (c, j) {
+        var x = p[0] + c[0] - w * c[2], y = p[1] + c[1], b = [x - 4, y - 12, x + w + 4, y + 12], bad = j * 1.5;
+        line.forEach(function (q) { if (q[0] > b[0] && q[0] < b[2] && q[1] > b[1] && q[1] < b[3]) bad += 3; }); taken.forEach(function (t) { if (t[4] !== n && t[0] < b[2] && t[2] > b[0] && t[1] < b[3] && t[3] > b[1]) bad += 60; });
+        if (b[0] < 16 || b[2] > 1264) bad += 80; if (!best || bad < best.bad) best = { bad: bad, c: c, b: b };
+      });
+      if (s.name) taken.push(best.b.concat(-1)); s.dx = best.c[0]; s.dy = best.c[1]; s.from = best.c[2];
+    });
+    return (stopsOf.o = out).map(function (s) { return Object.assign({}, s); });
+  }
+
+  /* ---- lines: smooth curve through points ---- */
+  function curve(m) {
+    var ps = m.pts, straight = m.straight;
+    if (ps.__c) return ps.__c;
+    var p = ps.map(function (q) { return [mx(q[0]), my(q[1])]; }), o = [], L = [0], i, n = p.length;
+    if (n === 2) { var dx = p[1][0] - p[0][0], dy = p[1][1] - p[0][1], b = straight ? 0 : .14; p = [p[0], [(p[0][0] + p[1][0]) / 2 + dy * b * (dx > 0 ? 1 : -1), (p[0][1] + p[1][1]) / 2 - Math.abs(dx) * b], p[1]]; n = 3; }
+    for (i = 0; i < n - 1; i++) { var a = p[Math.max(0, i - 1)], q = p[i], c = p[i + 1], d = p[Math.min(n - 1, i + 2)]; for (var k = 0; k < 16; k++) { var t = k / 16, u = t * t, v = u * t; o.push([0, 1].map(function (j) { return .5 * (2 * q[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * q[j] + 4 * c[j] - d[j]) * u + (3 * q[j] - a[j] - 3 * c[j] + d[j]) * v); })); } }
+    o.push(p[n - 1]); for (i = 1; i < o.length; i++) L.push(L[i - 1] + Math.hypot(o[i][0] - o[i - 1][0], o[i][1] - o[i - 1][1]));
+    var r = { p: o, L: L, len: L[L.length - 1] }; Object.defineProperty(ps, '__c', { value: r, enumerable: false }); return r;
+  }
+  function along(C, f) { var T = clamp(f) * C.len, i = 1; while (i < C.L.length - 1 && C.L[i] < T) i++; var g = (T - C.L[i - 1]) / (C.L[i] - C.L[i - 1] || 1), a = C.p[i - 1], b = C.p[i]; return { x: lerp(a[0], b[0], g), y: lerp(a[1], b[1], g), i: i }; }
+  /* ---- tilt: lay the flat picture back ---- */
+  /* Every pixel looks up its own spot on the flat picture, with a sharp filter. The prototype drew the picture in rows, which showed as faint lines. */
+  var GL = null;
+  function gl() {
+    if (GL !== null) return GL; var c = document.createElement('canvas'), g = c.getContext('webgl', { premultipliedAlpha: true, antialias: false, depth: false, preserveDrawingBuffer: true }); if (!g || !g.getShaderPrecisionFormat(g.FRAGMENT_SHADER, g.HIGH_FLOAT).precision) return (GL = false);
+    function sh(t, s) { var o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(o)); return o; }
+    var p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));
+    g.attachShader(p, sh(g.FRAGMENT_SHADER, 'precision highp float;uniform sampler2D t;uniform vec2 S,G;uniform float f,s,c;' +
+      'vec4 cubic(vec2 q){vec2 m=floor(q-.5)+.5,r=q-m,w0=r*(-.5+r*(1.-.5*r)),w1=1.+r*r*(-2.5+1.5*r),w2=r*(.5+r*(2.-1.5*r)),w3=r*r*(-.5+.5*r),w=w1+w2,a=(m-1.)/G,b=(m+w2/w)/G,d=(m+2.)/G;' +
+      'return texture2D(t,vec2(a.x,a.y))*w0.x*w0.y+texture2D(t,vec2(b.x,a.y))*w.x*w0.y+texture2D(t,vec2(d.x,a.y))*w3.x*w0.y+texture2D(t,vec2(a.x,b.y))*w0.x*w.y+texture2D(t,b)*w.x*w.y+texture2D(t,vec2(d.x,b.y))*w3.x*w.y+texture2D(t,vec2(a.x,d.y))*w0.x*w3.y+texture2D(t,vec2(b.x,d.y))*w.x*w3.y+texture2D(t,d)*w3.x*w3.y;}' +
+      'void main(){float Y=S.y*.5-gl_FragCoord.y,b=Y*f/(f*c+Y*s),a=(gl_FragCoord.x-S.x*.5)*(f-b*s)/f;vec4 o=clamp(cubic(vec2(a,b)+G*.5),0.,1.);gl_FragColor=vec4(min(o.rgb,o.a),o.a);}')); g.linkProgram(p); g.useProgram(p);
+    g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.bindAttribLocation(p, 0, 'a'); g.vertexAttribPointer(g.getAttribLocation(p, 'a'), 2, g.FLOAT, false, 0, 0);
+    g.bindTexture(g.TEXTURE_2D, g.createTexture()); [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]].forEach(function (q) { g.texParameteri(g.TEXTURE_2D, q[0], q[1]); }); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    c.addEventListener('webglcontextlost', function () { GL = null; }); return (GL = { c: c, g: g, at: function (n) { return g.getUniformLocation(p, n); }, max: g.getParameter(g.MAX_TEXTURE_SIZE) });
+  }
+  function lay(ctx, G, W, H, tilt, clear) {
+    var w = G.width, h = G.height, th = tilt * D, s = Math.sin(th), co = Math.cos(th), f = F * W, L = gl();
+    if (L && Math.max(w, h) <= L.max) {
+      var g = L.g; if (L.c.width !== W || L.c.height !== H) { L.c.width = W; L.c.height = H; } g.viewport(0, 0, W, H); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, G);
+      g.uniform2f(L.at('S'), W, H); g.uniform2f(L.at('G'), w, h); g.uniform1f(L.at('f'), f); g.uniform1f(L.at('s'), s); g.uniform1f(L.at('c'), co); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.drawArrays(g.TRIANGLES, 0, 3); ctx.drawImage(L.c, 0, 0); return;
+    }
+    var st = 2; ctx.imageSmoothingQuality = 'medium'; function v(y) { y -= H / 2; return y * f / (f * co + y * s); } /* no graphics chip: the old way, in rows */
+    for (var y = 0; y < H; y += st) { var v0 = v(y), v1 = v(y + st), sw = W * (f - (v0 + v1) / 2 * s) / f, sy = Math.max(0, v0 + h / 2), sh = Math.max(.5, v1 - v0); ctx.drawImage(G, Math.max(0, (w - sw) / 2), sy, Math.min(w, sw), sh, 0, y, W, st + (clear ? 0 : .6)); }
+  }
+
+  /* ---- render one frame ---- */
+  function view(cv, cam) {
+    var W = cv.width, H = cv.height, k = W / (cam.deg * D), cx = mx(cam.lon), cy = my(cam.lat), th = cam.tilt * D, s = Math.sin(th), c = Math.cos(th), f = F * W;
+    return {
+      proj: function (X, Y) { var a = (X - cx) * k, b = (Y - cy) * k, d = f - b * s; return [W / 2 + f * a / d, H / 2 + f * b * c / d, f / d]; },
+      back: function (x, y) { var Y = y - H / 2, b = Y * f / (f * c + Y * s), a = (x - W / 2) * (f - b * s) / f; return [(a / k + cx) / D, ilat(b / k + cy)]; }
+    };
+  }
+  function tiltFor(deg) { return 20 * soft((60 - deg) / 44); }
+  /* resolves when everything this moment needs has been read from disk. The exporter waits for it before each frame. */
+  function readyFor(cv, sc) {
+    if (sc.clear) return Promise.resolve(); var W = cv.width, H = cv.height, k = W / (sc.cam.deg * D), q = room(W, H, sc.exact);
+    var l = need(k, mx(sc.cam.lon), my(sc.cam.lat), q[0], q[1]).map(function (t) { return tile(t[3]).wait; }); (sc.marks || []).forEach(function (m) { if (m.img) l.push(picture(m.img).wait); }); return Promise.all(l);
+  }
+  function render(cv, sc) {
+    if (!ready) return false;
+    var ctx = cv.getContext('2d'), W = cv.width, H = cv.height, u = W / 1280, K = LOOKS[sc.look] || LOOKS.field, cam = sc.cam, V = view(cv, cam), k = W / (cam.deg * D), cx = mx(cam.lon), cy = my(cam.lat), i;
+    var q = room(W, H, sc.exact), w = q[0], h = q[1], G = cv.__g || (cv.__g = document.createElement('canvas')); if (G.width !== w || G.height !== h) { G.width = w; G.height = h; }
+    var g = G.getContext('2d'), marks = sc.marks || [], flick = Math.floor((sc.t || 0) * 12 + 1e-6) % 3, T = pane(w, h, k, cx, cy, 60 * u, sc.exact ? 0 : .8);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.lineJoin = g.lineCap = 'round'; g.clearRect(0, 0, w, h);
+    if (!sc.clear) {
+      var B = base(cv, cam, K, sc.look, W, H, sc.exact), z = k / B.k, X = w / 2 + (mx(B.cam.lon) - cx) * k, Y = h / 2 + (my(B.cam.lat) - cy) * k;
+      g.fillStyle = K.water; g.fillRect(0, 0, w, h); g.imageSmoothingQuality = 'low'; /* 'high' takes half a second here without a graphics chip */ if (z === 1 && X === w / 2 && Y === h / 2) g.drawImage(B.c, 0, 0); else g.drawImage(B.c, X - B.w * z / 2, Y - B.h * z / 2, B.w * z, B.h * z);
+      var dim = 0; marks.forEach(function (m) { if (m.kind === 'hl') dim = Math.max(dim, soft((m.p - .45) / .5)); });
+      if (dim) { g.globalAlpha = dim * K.dim[1]; g.fillStyle = K.dim[0]; g.fillRect(0, 0, w, h); g.globalAlpha = 1; }
+    }
+    marks.forEach(function (m) {
+      if (m.kind !== 'hl' || m.p <= 0) return;
+      var col = m.color || K.hl[0], ln = soft(m.p / .5), fill = soft((m.p - .42) / .5);
+      m.keys.forEach(function (key) {
+        var P = PLACE[key], ps = P ? seen(P.rings, T) : [], all, edge; if (!ps.length) return; all = path(ps, T); edge = [].concat.apply([], ps.map(open));
+        function near(o) { return ps.some(function (r) { return o.b[2] > r.b[0] && o.b[0] < r.b[2] && o.b[3] > r.b[1] && o.b[1] < r.b[3]; }); }
+        if (fill) {
+          if (K.glow) { g.save(); g.shadowColor = col; g.shadowBlur = 34 * u * fill; g.globalAlpha = fill * .8; g.fillStyle = col; g.fill(all, 'evenodd'); g.restore(); }
+          g.save(); g.clip(all, 'evenodd'); g.globalAlpha = fill * K.hla; g.fillStyle = col; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
+          if (!sc.clear) { shade(g, k, cx, cy, w, h, { relief: K.relief * fill * .9 }); if (K.paper) paperGrain(g, k, cx, cy, w, h, u, K.paper * fill); if (K.fold) paperFolds(g, k, cx, cy, w, h, u, fill); }
+          drawRivers(g, T, cam.deg, u, 'rgba(255,255,255,.8)', fill * .5, near);
+          g.globalAlpha = fill * .5; g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 9 * u; g.stroke(path(edge, T)); g.restore();
+        }
+        g.strokeStyle = K.glow ? '#FFE9C4' : '#FFFAEE'; var fine = [], main = []; /* thinner round small islands, or they turn into white blobs */
+        edge.forEach(function (o) { (Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]) * k < 26 * u ? fine : main).push(o); }); g.lineWidth = 1.5 * u; g.globalAlpha = ln * .9; g.stroke(path(fine, T)); g.globalAlpha = 1; g.lineWidth = 3.4 * u; edge = main;
+        if (ln >= 1) g.stroke(path(edge, T));
+        else { /* the outline draws itself. Outlines far bigger than the frame fade in instead. */
+          var plain = []; edge.forEach(function (o) { var big = Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]) * k; if (big > 2.5 * W) { plain.push(o); return; } var p = new Path2D(); put(p, o, T, 0, true); g.setLineDash([o.len * k * 1.35 * ln, o.len * k * 3]); g.stroke(p); g.setLineDash([]); });
+          g.globalAlpha = ln; g.stroke(path(plain, T)); g.globalAlpha = 1;
+        }
+        if (fill && !sc.clear) { g.fillStyle = K.water; g.strokeStyle = K.coast; g.lineWidth = .8 * u; lakesIn(T, cam.deg, u, near).forEach(function (o) { g.globalAlpha = o.a; g.fill(o.p, 'evenodd'); g.globalAlpha = o.a * .7; g.stroke(o.p); }); g.globalAlpha = 1; }
+      });
+    });
+    marks.forEach(function (m) {
+      if (m.kind !== 'line' || m.p <= 0) return;
+      var C = curve(m), tip = along(C, m.p), p = new Path2D(); C.p.slice(0, tip.i).forEach(function (q, j) { p[j ? 'lineTo' : 'moveTo']((q[0] - cx) * k + w / 2, (q[1] - cy) * k + h / 2); }); p.lineTo((tip.x - cx) * k + w / 2, (tip.y - cy) * k + h / 2);
+      if (!sc.clear) { g.strokeStyle = K.glow ? 'rgba(143,220,242,.18)' : 'rgba(0,0,0,.2)'; g.save(); g.translate(K.glow ? 0 : 2 * u, K.glow ? 0 : 4 * u); g.lineWidth = (K.glow ? 17 : 6) * u; g.stroke(p); g.restore(); g.strokeStyle = K.halo; g.lineWidth = K.glow ? 0.01 : 9 * u; g.stroke(p); }
+      g.strokeStyle = m.color || K.line; g.lineWidth = 5 * u; if (m.dash) g.setLineDash([13 * u, 11 * u]); g.stroke(p); g.setLineDash([]);
+    });
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, W, H);
+    if (cam.tilt < .05) ctx.drawImage(G, (W - w) / 2, (H - h) / 2); else lay(ctx, G, W, H, cam.tilt, sc.clear);
+    /* upright names and marks */
+    ctx.textBaseline = 'middle'; ctx.lineJoin = ctx.lineCap = 'round';
+    function pt(lo, la) { return V.proj(mx(lo), my(la)); }
+    function words(s, x, y, size, a, o) {
+      o = o || {}; if (a <= 0) return; ctx.save(); ctx.globalAlpha = a; ctx.font = (o.w || 600) + ' ' + size + 'px Montserrat, sans-serif'; ctx.textAlign = 'left'; ctx.textRendering = 'geometricPrecision'; ctx.letterSpacing = (o.gap || 0) + 'px';
+      var tw = ctx.measureText(s).width - (o.gap || 0); if (o.rot) { ctx.translate(x, y); ctx.rotate(-Math.PI / 2); x = y = 0; } if (!o.left) x -= tw / 2;
+      if (!o.nohalo) { ctx.strokeStyle = o.halo || K.halo; ctx.lineWidth = size * .26; ctx.strokeText(s, x, y); } ctx.fillStyle = o.color || K.text; ctx.fillText(s, x, y); ctx.restore();
+    }
+    words.width = function (s, size) { ctx.save(); ctx.textRendering = 'geometricPrecision'; ctx.letterSpacing = '0px'; ctx.font = '700 ' + size * 4 + 'px Montserrat, sans-serif'; var w = ctx.measureText(s).width / 4; ctx.restore(); return w; };
+    if (sc.small !== true) {
+      (sc.names || []).forEach(function (n) { var c0 = spot(n[0], n[2] || cam); if (!c0) return; var p = pt(c0.lon, c0.lat); words(EN[n[0]].toUpperCase(), p[0], p[1], 15 * u, n[1] * .72, { gap: 4 * u }); });
+      marks.forEach(function (m) {
+        if (m.kind === 'hl' && m.p > .8) m.keys.forEach(function (key) {
+          var c0 = spot(key, m.home || cam); if (!c0) return; var B = PLACE[key].box, p = pt(c0.lon, c0.lat), t = EN[key].toUpperCase(), wide = c0.room ? Math.min(c0.room * 1.7 * W, 420 * u) : Math.min((B[2] - B[0]) * k * .6, 420 * u), tall = c0.room ? 0 : (B[3] - B[1]) * k * .62;
+          var rot = wide / t.length < 17 * u && tall > wide * 1.3, z = Math.max(12 * u, Math.min(34 * u, (rot ? Math.min(tall, wide * 3) : wide) / t.length / 1.02)); var fits = (rot ? Math.min(tall, wide * 3) : wide) / t.length / u; if (c0.room && fits < 12) return;
+          words(t, p[0], p[1], z, soft((m.p - .8) / .2) * clamp((fits - 6) / 4), { gap: z * .24, color: inkOn(m.color || K.hl[0]) ? '#2B2114' : '#FFFCF3', nohalo: 1, w: 700, rot: rot }); });
+      });
+    }
+    marks.forEach(function (m) {
+      if (m.kind !== 'line' || m.p <= 0) return; var C = curve(m), col = m.color || K.line, tip = along(C, m.p), q = V.proj(tip.x, tip.y);
+      if (m.p < 1 && m.p > .001 && !m.rider) { ctx.fillStyle = col; ctx.strokeStyle = K.glow ? '#fff' : '#FFFAEE'; ctx.lineWidth = 3 * u; ctx.beginPath(); ctx.arc(q[0], q[1], 8 * u, 0, 7); ctx.fill(); ctx.stroke(); }
+      var tr = !!m.rider; stopsOf(m, words.width).forEach(function (s, si) {
+        if (s.at === undefined) { var bd = 1e9; C.p.forEach(function (z, j) { var d = Math.hypot(z[0] - mx(s.lon), z[1] - my(s.lat)); if (d < bd) { bd = d; s.at = C.L[j] / C.len; } }); if (si && s.at > .98) s.at = m.rider ? 1 : .97; }
+        var a = si === 0 && m.pre !== undefined ? m.pre : soft(s.at >= 1 ? (m.p - .965) / .035 : (m.p - s.at + .004) / .03); if (a <= 0) return; var p = pt(s.lon, s.lat), rr = 7.5 * u * (1 + .5 * Math.sin(a * 3.14)); ctx.globalAlpha = a; ctx.fillStyle = '#FFFDF6'; ctx.strokeStyle = col; ctx.lineWidth = 4 * u; ctx.beginPath(); ctx.arc(p[0], p[1], rr, 0, 7); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
+        ctx.textRendering = 'geometricPrecision'; ctx.letterSpacing = '0px'; ctx.font = '700 ' + 20 * u + 'px Montserrat, sans-serif'; var nw = ctx.measureText(s.name).width, x0 = p[0] + s.dx * u - nw * s.from; a *= clamp((W - 14 * u - x0 - nw) / (40 * u)) * clamp((x0 - 14 * u) / (40 * u) + 1);
+        if (sc.small !== true) words(s.name, x0, p[1] + s.dy * u, 20 * u, a, { left: 1, w: 700 });
+      });
+    });
+    marks.forEach(function (m) { /* whatever travels along a route, above its stops */
+      if (m.kind !== 'line' || !m.rider || m.p <= 0) return; var C = curve(m), a = along(C, m.p), b = along(C, Math.max(0, m.p - .012)), f = along(C, Math.min(1, m.p + .012)), q = V.proj(a.x, a.y), q0 = V.proj(b.x, b.y), q1 = V.proj(f.x, f.y), an = Math.atan2(q1[1] - q0[1], q1[0] - q0[0]) + Math.PI / 2, rad = 21 * u * (sc.small ? 1.9 : 1) * (m.p < .001 && m.pre !== undefined ? .2 + .8 * m.pre : 1);
+      badge(ctx, K, m.rider, q[0], q[1], rad, m.color || K.line, (ICONS[m.rider] || {}).turn ? an : 0, null, sc.clear);
+    });
+    marks.forEach(function (m) {
+      if (m.kind !== 'icon' || m.p <= 0) return; var p = pt(m.lon, m.lat), col = m.color || K.pen, big = (m.size || 1) * (sc.small ? 1.8 : 1), t = clamp(m.p / .6), pop = t < 1 ? 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2) : 1, tx, ty = p[1]; pop = Math.max(.01, pop);
+      if (m.icon === 'pin' && !m.img) { var s = 46 * u * big, up = (1 - soft(t)) * 40 * u; ctx.save(); ctx.globalAlpha = soft(t * 2); if (!sc.clear) { ctx.fillStyle = 'rgba(12,10,4,.35)'; ctx.beginPath(); ctx.ellipse(p[0], p[1], 9 * u * big, 4 * u * big, 0, 0, 7); ctx.fill(); } glyph(ctx, 'pin', p[0], p[1] - s * .417 - up, s * 1.14, K.glow ? '#FFF1D2' : '#FFFCF3'); glyph(ctx, 'pin', p[0], p[1] - s * .417 - up, s, col); ctx.restore(); tx = p[0] + s * .42; ty = p[1] - s * .55; }
+      else { var rad = 22 * u * big * pop; badge(ctx, K, m.icon, p[0], p[1], rad, col, 0, m.img, sc.clear); tx = p[0] + 32 * u * big; }
+      if (sc.small !== true && m.text) words(m.text, tx, ty, 24 * u, soft((m.p - .45) / .4), { left: 1, w: 700, color: K.glow ? '#FFF1D2' : K.text });
+    });
+    marks.forEach(function (m) {
+      if (m.kind !== 'point' || m.p <= 0) return; var p = pt(m.lon, m.lat), col = m.color || K.pen, dr = soft(m.p / .55), ta = soft((m.p - .5) / .4), big = sc.small ? 1.7 : 1, tx, ty, rx = (m.rx || 46) * u * big, ry = (m.ry || 38) * u * big;
+      if (m.style === 'circle') { if (!K.glow && !sc.clear) { ctx.globalAlpha = .35; pen(ctx, loop(p[0] + 1.5 * u, p[1] + 3 * u, rx, ry, 11 + flick), dr, 7 * u * big, '#1b120a', 5 + flick); ctx.globalAlpha = 1; } pen(ctx, loop(p[0], p[1], rx, ry, 11 + flick), dr, 7 * u * big, col, 5 + flick); tx = p[0] + rx + 18 * u; ty = p[1] - ry * .55; }
+      else if (m.style === 'arrow') {
+        var q = u * big, jx = (flick - 1) * 2 * u, A = [p[0] + 120 * q, p[1] - 84 * q], M = [p[0] + 20 * q + jx, p[1] - 90 * q], E = [p[0] + 10 * q, p[1] - 10 * q], sh = clamp(dr / .9), hd = clamp((dr - .9) / .1), an = Math.atan2(E[1] - M[1], E[0] - M[0]), j, passes = [];
+        if (sc.clear) passes.push(['#12303C', 12]); else if (!K.glow) passes.push(['rgba(20,12,6,.28)', 7, 2, 4]); passes.push([col, 6.5]);
+        passes.forEach(function (ps) {
+          ctx.save(); ctx.translate((ps[2] || 0) * u, (ps[3] || 0) * u); ctx.strokeStyle = ps[0]; ctx.lineWidth = ps[1] * q; ctx.beginPath();
+          for (j = 0; j <= 40 * sh; j++) { var t = j / 40, x = (1 - t) * (1 - t) * A[0] + 2 * t * (1 - t) * M[0] + t * t * E[0], y = (1 - t) * (1 - t) * A[1] + 2 * t * (1 - t) * M[1] + t * t * E[1]; if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+          if (hd) [-1, 1].forEach(function (s) { ctx.moveTo(E[0], E[1]); ctx.lineTo(E[0] - Math.cos(an + s * .55) * 27 * q * hd, E[1] - Math.sin(an + s * .55) * 27 * q * hd); });
+          ctx.stroke(); ctx.restore();
+        }); tx = A[0] + 14 * u; ty = A[1];
+      }
+      else { ctx.globalAlpha = dr; ctx.fillStyle = '#FFFDF6'; ctx.strokeStyle = col; ctx.lineWidth = 4.5 * u; ctx.beginPath(); ctx.arc(p[0], p[1], 8 * u * big, 0, 7); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1; tx = p[0] + 20 * u; ty = p[1] - 2 * u; }
+      if (sc.small !== true && m.text) words(m.text, tx, ty, 30 * u, ta, { left: 1, w: 700, color: K.glow ? '#FFF1D2' : K.text });
+    });
+    if (!sc.clear) {
+      if (K.vig) { var vg = ctx.createRadialGradient(W * .47, H * .45, H * .42, W / 2, H / 2, W * .64); vg.addColorStop(0, 'rgba(12,10,4,0)'); vg.addColorStop(1, 'rgba(12,10,4,' + K.vig + ')'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H); var lg = ctx.createRadialGradient(W * .3, H * .16, 0, W * .3, H * .16, W * .55); lg.addColorStop(0, 'rgba(255,248,226,' + (K.glow ? .05 : .16) + ')'); lg.addColorStop(1, 'rgba(255,248,226,0)'); ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H); }
+    }
+    return true;
+  }
+  /* ---- time: turn shots into a frame ---- */
+  var GAP = .3, MOVE = 3.2; /* the longest a camera move takes, except a long pan, which glides for as long as the shot allows */
+  function motion(a, b) { if (!a) return ''; if (b.marks.some(function (m) { return m.kind === 'line' && m.follow; })) return 'Follows route'; var z = b.cam.deg / a.cam.deg, d = Math.hypot(mx(b.cam.lon) - mx(a.cam.lon), my(b.cam.lat) - my(a.cam.lat)) / D / Math.max(a.cam.deg, b.cam.deg); return z < .72 ? 'Zooms in' : z > 1.4 ? 'Zooms out' : d > .02 ? 'Pans' : 'Stays'; }
+  function plan(shots) {
+    var T = 0; return shots.map(function (s, i) {
+      var need = 0, room, prev = i ? shots[i - 1] : null, how = motion(prev, s), follow = how === 'Follows route'; s.marks.forEach(function (m) { if (m.when !== 'moving') need += dur(m) + .12; });
+      var tr = i === 0 ? 0 : follow ? s.secs * .82 : Math.min(MOVE, s.secs * .46); if (how === 'Pans' && s.secs > 7) tr = Math.max(tr, Math.min(s.secs * .86, s.secs - need - .65, MOVE + (s.secs - 7) * 3));
+      var t = i === 0 ? .25 : tr - GAP, o = { t0: T, secs: s.secs, travel: tr, follow: follow, m: [] };
+      room = Math.max(.3, s.secs - t - .35); var q = Math.min(1, room / (need || 1)), met = [];
+      s.marks.forEach(function (m) {
+        if (m.when !== 'moving') { o.m.push([t, dur(m) * q]); t += (dur(m) + .12) * q; return; }
+        var st = i === 0 ? .2 : .1, span = Math.max(.4, (i === 0 ? s.secs * .8 : tr) - st); if (m.kind === 'line') { o.m.push([st, span]); return; } if (m.kind === 'hl') { o.m.push([st, Math.min(span, 2 * dur(m))]); return; }
+        if (i) for (var j = 0; j <= 80; j++) { var a = travel(prev, s, o, tr * j / 80), k = 1 / (a.deg * D), x = (mx(m.lon) - mx(a.lon)) * k, y = (my(m.lat) - my(a.lat)) * k; if (Math.abs(x) < .4 && Math.abs(y) < .2) { st = tr * j / 80; break; } if (j === 80) st = tr * .6; } /* appears as the camera reaches it */
+        var w = [st, dur(m)]; o.m.push(w); met.push(w);
+      });
+      met.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (w, j) { if (j && w[0] < met[j - 1][0] + .35) w[0] = met[j - 1][0] + .35; });
+      T += s.secs; return o;
+    });
+  }
+  function dur(m) { return m.kind === 'hl' ? 1.25 + .3 * (m.keys.length - 1) : m.kind === 'line' ? 2.6 : m.kind === 'icon' ? .6 : .75; }
+  function total(shots) { return shots.reduce(function (a, s) { return a + s.secs; }, 0); }
+  function mixCam(a, b, t) { var y0 = my(a.lat), y1 = my(b.lat), r = b.deg / a.deg, g = Math.abs(r - 1) < .02 ? t : (1 - Math.pow(r, t)) / (1 - r); return { lon: lerp(a.lon, b.lon, g), lat: ilat(lerp(y0, y1, g)), deg: a.deg * Math.pow(r, t) }; }
+  function drift(cam, dt, still) { return still ? cam : { lon: cam.lon, lat: cam.lat, deg: cam.deg * (1 - .045 * (1 - Math.exp(-dt / 4.2))) }; }
+  function glide(p) { var r = .16; p = clamp(p); return (p < r ? p * p / 2 / r : p > 1 - r ? 1 - r - (1 - p) * (1 - p) / 2 / r : p - r / 2) / (1 - r); } /* steady speed with soft ends */
+  function travel(prev, s, o, lt) {
+    var from = drift(prev.cam, prev.secs, prev.still), p = lt / o.travel;
+    if (!o.follow) return mixCam(from, s.cam, lerp(push(p), glide(p), clamp((o.travel - MOVE) / 2)));
+    var ln = s.marks.filter(function (m) { return m.kind === 'line' && m.follow; })[0], e = soft(p), C = curve(ln), q = along(C, e), deg = from.deg * Math.pow(s.cam.deg / from.deg, soft(p * p)), dir = Math.sign(C.p[C.p.length - 1][0] - C.p[0][0]) || 1;
+    var wIn = soft(p / .22), wOut = soft((p - .5) / .5), fx = q.x / D + dir * deg * .1, fy = q.y; return { lon: lerp(lerp(from.lon, fx, wIn), s.cam.lon, wOut), lat: ilat(lerp(lerp(my(from.lat), fy, wIn), my(s.cam.lat), wOut)), deg: deg };
+  }
+  function frame(shots, t, look, opt) {
+    var P = plan(shots), i = 0, tt = Math.max(0, t); while (i < shots.length - 1 && tt >= P[i].t0 + P[i].secs) i++;
+    var s = shots[i], o = P[i], lt = tt - o.t0, cam, prev = i ? shots[i - 1] : null, tb = s.still ? 0 : tiltFor(s.cam.deg), tl = tb;
+    if (prev && lt < o.travel) { cam = travel(prev, s, o, lt); tl = lerp(prev.still ? 0 : tiltFor(prev.cam.deg), tb, soft(lt / o.travel)); } else cam = drift(s.cam, lt - o.travel, s.still);
+    cam = { lon: cam.lon, lat: cam.lat, deg: opt && opt.small ? Math.min(150, cam.deg * 1.55) : cam.deg, tilt: tl };
+    var marks = []; shots.forEach(function (z, a) { if (a > i + 1) return; z.marks.forEach(function (m, b) { if (m.until !== undefined && m.until !== 'end' && i >= m.until) return; var w = P[a].m[b], pr = clamp((tt - P[a].t0 - w[0]) / w[1]); var pre; if (m.kind === 'line') { pr = soft(pr); pre = clamp((tt - P[a].t0 - w[0] + 1.1) / .2); if (!pr && pre && (m.stops || m.names)) pr = 1e-6; } if (pr > 0) marks.push(Object.assign({}, m, { p: pr, pre: pre, home: z.cam })); }); });
+    var used = {}; marks.forEach(function (m) { if (m.kind === 'hl' && m.p > .5) m.keys.forEach(function (n) { used[n] = 1; }); });
+    var names = (s.names || []).filter(function (n) { return !used[n] && PLACE[n]; }).map(function (n) { return [n, i === 0 ? 1 : soft((lt - o.travel * .7) / (o.travel * .4 || 1)), s.cam]; });
+    if (prev && lt < o.travel) (prev.names || []).forEach(function (n) { if (!PLACE[n]) return; var a = spot(n, prev.cam), b = (s.names || []).includes(n) && spot(n, s.cam); if (a && b && a.lon === b.lon && a.lat === b.lat) names = names.map(function (q) { return q[0] === n ? [n, 1, s.cam] : q; }); else names.push([n, 1 - soft(lt / (o.travel * .3)), prev.cam]); });
+    return { look: look, cam: cam, marks: marks, names: names, t: t, shot: i, local: clamp(lt / o.secs), clear: opt && opt.clear, small: opt && opt.small, exact: opt && opt.exact };
+  }
+  function hit(cv, cam, x, y) {
+    if (!ready) return null; var ll = view(cv, cam).back(x, y), X = mx(ll[0]), Y = my(ll[1]), found = null; X -= 2 * Math.PI * Math.round(X / 2 / Math.PI);
+    for (var key in PLACE) if (!PLACE[key].state && inside(key, X, Y)) { found = key; break; }
+    return { key: found, name: found ? EN[found] : null, lon: ll[0], lat: ll[1], land: !!found };
+  }
+  function outline(cv, cam, key) { /* svg path of a country in canvas pixels, for hover */
+    var V = view(cv, cam), d = ''; (PLACE[key] ? PLACE[key].rings : []).forEach(function (r) { var a = r.lod[1] || r.lod[0], lx = -1e9, ly = -1e9; for (var i = 0; i < a.length; i += 2) { var p = V.proj(a[i], a[i + 1]); if (i && Math.abs(p[0] - lx) + Math.abs(p[1] - ly) < 2.2) continue; lx = p[0]; ly = p[1]; d += (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); } d += 'Z'; }); return d;
+  }
+  function fitPts(ps) { var b = [1e9, 1e9, -1e9, -1e9]; ps.forEach(function (q) { b = [Math.min(b[0], q[0]), Math.min(b[1], my(q[1])), Math.max(b[2], q[0]), Math.max(b[3], my(q[1]))]; }); var deg = Math.max(10, Math.min(150, Math.max((b[2] - b[0]) * 1.42, (b[3] - b[1]) / D * 16 / 9 * 1.5))); return { lon: (b[0] + b[2]) / 2, lat: ilat((b[1] + b[3]) / 2), deg: deg }; }
+  function trace(cv, cam, m) { var V = view(cv, cam); return curve(m).p.map(function (q) { return V.proj(q[0], q[1]); }); }
+  /* load the letters a clip uses, before the first frame */
+  function fonts(shots) { var t = 'EGYPT Suez ' + Object.keys(EN).map(function (k) { return EN[k]; }).join('') + JSON.stringify(shots || ''); return document.fonts ? Promise.all(['600', '700'].map(function (w) { return document.fonts.load(w + ' 20px Montserrat', t + t.toUpperCase()); })) : Promise.resolve(); }
+  window.MapCore = { load: load, loadStates: loadStates, ready: readyFor, icons: ICONS, motion: motion, fitPts: fitPts, trace: trace, render: render, frame: frame, plan: plan, total: total, hit: hit, outline: outline, fit: fit, center: center, looks: LOOKS, names: EN, places: PLACE, tiltFor: tiltFor, fonts: fonts,
+    project: function (cv, cam, lo, la) { return view(cv, cam).proj(mx(lo), my(la)); }, back: function (cv, cam, x, y) { return view(cv, cam).back(x, y); },
+    whenReady: function (f) { waiting.push(f); return function () { waiting = waiting.filter(function (g) { return g !== f; }); }; } };
+})();

@@ -1,0 +1,7 @@
+{ "name": "The 1494 line", "look": "news", "shots": [
+  { "id": 1, "name": "Spain and Portugal", "secs": 5, "cam": { "lon": -3.2, "lat": 40.3, "deg": 25 }, "names": ["FRA", "MAR"], "marks": [
+    { "id": 11, "kind": "hl", "name": "Highlight Spain", "keys": ["ESP"], "when": "after" },
+    { "id": 12, "kind": "hl", "name": "Highlight Portugal", "keys": ["PRT"], "color": "#2A5E9E", "when": "after" } ] },
+  { "id": 2, "name": "Atlantic", "secs": 6.5, "still": true, "cam": { "lon": -34, "lat": 16, "deg": 116 }, "names": [], "marks": [
+    { "id": 21, "kind": "line", "name": "The line", "pts": [[-46.6, 66], [-46.6, -48]], "straight": true, "when": "after" },
+    { "id": 22, "kind": "point", "name": "Label: 1494", "style": "label", "text": "1494", "lon": -46.6, "lat": 27, "when": "after" } ] } ] }
