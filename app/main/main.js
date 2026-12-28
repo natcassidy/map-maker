@@ -52,6 +52,12 @@ function open() {
   win.loadURL('map://app/ui/index.html');
 }
 
+/* The Mac reads kinds of picture a browser cannot: photos from an iPhone (HEIC), TIFF, most camera files, Photoshop. It would also draw a preview of a letter or a song, so look at what the file really is. */
+function photo(file) {
+  const b = Buffer.alloc(12), f = fs.openSync(file, 'r'); try { fs.readSync(f, b, 0, 12, 0); } finally { fs.closeSync(f); }
+  return (b.toString('latin1', 4, 8) === 'ftyp' && /^(hei|hev|mif1|msf1|avif|crx)/.test(b.toString('latin1', 8, 12))) || ['49492a00', '4d4d002a', '38425053'].includes(b.toString('hex', 0, 4));
+}
+
 /* A half-made video is lost if the app closes, so ask first. */
 function mayLeave() {
   if (!video || !video.busy) return true;
@@ -97,7 +103,7 @@ app.whenReady().then(() => {
   ipcMain.handle('video:job', () => video.job);
   ipcMain.handle('video:names', (_, o) => video.names(o));
   ipcMain.handle('video:show', () => { const f = video.job.file; if (f && fs.existsSync(f)) shell.showItemInFolder(f); else shell.openPath(movies()); });
-  ipcMain.handle('picture:read', async (_, file) => (await nativeImage.createThumbnailFromPath(file, { width: 1024, height: 1024 })).toDataURL()); /* the Mac reads kinds of picture a browser cannot, such as photos from an iPhone */
+  ipcMain.handle('picture:read', async (_, file) => { if (!photo(file)) throw new Error('not a picture'); return (await nativeImage.createThumbnailFromPath(file, { width: 1024, height: 1024 })).toDataURL(); });
   menu(); open();
 });
 app.on('activate', () => { if (!win && app.isReady()) open(); });

@@ -81,7 +81,7 @@ export class Video {
 const left = (dir) => { try { const s = fs.statfsSync(dir); return s.bavail * s.bsize; } catch { return Infinity; } }; /* bytes free on the disk this folder is on */
 export const bytes = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1).replace('.0', '') + ' GB' : Math.max(1, Math.round(n / 1e6)) + ' MB');
 
-/* How many windows draw at once. They run at low priority, so the app stays smooth. Each needs about 1.3 GB of memory for 4K and a third of that for HD. */
-function hands(w) { const cores = os.cpus().length, memory = Math.floor(os.totalmem() / (w > 2000 ? 3e9 : 1e9)); return Math.max(1, Math.min(5, cores < 8 ? cores - 1 : cores - 3, memory)); }
+/* How many windows draw at once. They run at low priority, so the app stays smooth. Each needs up to 2 GB of memory for a long 4K clip and a third of that for HD, and DaVinci Resolve may be open too: so 4 windows for 4K on a Mac with 16 GB, 2 on one with 8. */
+function hands(w) { const cores = os.cpus().length, memory = Math.floor(os.totalmem() / (w > 2000 ? 3.6e9 : 1.2e9)); return Math.max(1, Math.min(5, cores < 8 ? cores - 1 : cores - 3, memory)); }
 
 export function fileName(s) { return String(s || '').replace(/[\u0000-\u001f/\\:*?"<>|]+/g, '-').replace(/\s+/g, ' ').replace(/^[\s.]+|[\s.]+$/g, '').slice(0, 80).trim() || 'My map'; }

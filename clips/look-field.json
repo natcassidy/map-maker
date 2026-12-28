@@ -1,0 +1,126 @@
+{
+ "name": "Lisbon to Calicut",
+ "look": "field",
+ "shots": [
+  {
+   "id": 1,
+   "name": "Lisbon",
+   "secs": 2,
+   "cam": {
+    "lon": -9,
+    "lat": 37,
+    "deg": 62
+   },
+   "names": [],
+   "marks": []
+  },
+  {
+   "id": 2,
+   "name": "The voyage",
+   "secs": 9,
+   "cam": {
+    "lon": 28,
+    "lat": -3.5,
+    "deg": 138
+   },
+   "names": [],
+   "marks": [
+    {
+     "id": 21,
+     "kind": "line",
+     "name": "Route to Calicut",
+     "rider": "ship",
+     "follow": true,
+     "when": "moving",
+     "pts": [
+      [
+       -9.14,
+       38.71
+      ],
+      [
+       -18,
+       28
+      ],
+      [
+       -25.5,
+       15
+      ],
+      [
+       -22,
+       -8
+      ],
+      [
+       -12,
+       -28
+      ],
+      [
+       17.6,
+       -36
+      ],
+      [
+       31.5,
+       -33
+      ],
+      [
+       37,
+       -24
+      ],
+      [
+       41.8,
+       -14.5
+      ],
+      [
+       41,
+       -4
+      ],
+      [
+       56,
+       3
+      ],
+      [
+       75.7,
+       11.2
+      ]
+     ],
+     "names": [
+      "Lisbon",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "Malindi",
+      "",
+      "Calicut"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "Calicut",
+   "secs": 4,
+   "cam": {
+    "lon": 70,
+    "lat": 9,
+    "deg": 46
+   },
+   "names": [],
+   "marks": [
+    {
+     "id": 31,
+     "kind": "point",
+     "style": "arrow",
+     "name": "Arrow: May 1498",
+     "text": "May 1498",
+     "lon": 77.9,
+     "lat": 11.9,
+     "when": "after"
+    }
+   ]
+  }
+ ]
+}

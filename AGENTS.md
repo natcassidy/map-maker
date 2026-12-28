@@ -6,15 +6,22 @@ Read this file, then `PLAN.md`. Do only the stage you were given, and stop at it
 
 ## Where things stand
 
-**Stage 2 is built and waiting at its gate.** The owner has not yet made their two clips. Do not start stage 3 until they have, and until their hesitations are written down in `PLAN.md`.
+**Stage 3 is built, and waits for the owner.** Every check an agent can make has been made. What is left can only be done by people:
+
+- The owner looks at one clip in each look (`clips/look-*.json`) and says yes or no.
+- The owner puts a whole map and a see-through video in DaVinci Resolve. Nobody has recorded doing that, for any video from this project.
+- The owner decides about a paid Apple account (about 99 US dollars a year). Without it the app opens, but only after "Open Anyway" in System Settings, once for each new version. Do not add signing before they say yes.
+- Two or three YouTubers try it. `PLAN.md` has a sheet for watching them. Their problems come first after that.
+
 When a gate is passed, a decision is made or a stage ends, update this section and the table below in the same change.
 
-- Stage 1: on 28 December 2026 the owner said to go on to stage 2. They gave no notes on single clips, so nobody has recorded how the clips look in DaVinci Resolve.
+- Stage 1: on 28 December 2026 the owner said to go on to stage 2. They gave no notes on single clips.
+- Stage 2: on the same day they said to do the last stage. They did not report making the two clips, and gave no list of places where they hesitated. So task 3.1 had nothing to work from. Do not treat an agent's own trial as that list.
 - **The app is in `app/`,** on top of `engine/`. See "The app" below. `prototype/` is kept untouched, as a reference. Do not fix things in it.
 - To run it: `cd app && npm ci && npx install-electron && npm start`
 - To test it: `npm test`. The suites run side by side, and in a pretend screen where there is none.
 - To get the finished Mac app: GitHub builds and tests it on real Apple Silicon Macs after every push (Actions, "Mac app"), and keeps `Meridian.dmg` for 30 days.
-- After changing the engine, the data or the exporter, run `python3 tools/check_geo.py`, export at least one clip that zooms and one that pans, run `tools/check_clip.py` on both (`python3 tools/check_clip.py clips/1-egypt.json out/1-egypt-1080p24.mp4`), and look at frames at full size.
+- After changing the engine, the data or the exporter, run `python3 tools/check_geo.py`, export at least one clip that zooms and one that pans, run `tools/check_clip.py` on both (`python3 tools/check_clip.py clips/1-egypt.json out/1-egypt-1080p24.mp4`), and look at frames at full size. If you touched marks or the camera, also export one with `--clear` and run `tools/check_see_through.py whole.mp4 clear.mov`.
 - To see a test clip without the app: `python3 tools/export.py --serve`, then http://127.0.0.1:8140/engine/?clip=1-egypt
 
 ## The goal, in the owner's words
@@ -32,14 +39,14 @@ When easy and powerful conflict, easy wins.
 | Path | What it is |
 |---|---|
 | `PLAN.md` | The three stages, split into tasks with checks |
-| `app/` | The Mac app, from stage 2. See "The app" |
+| `app/` | The Mac app. See "The app" |
 | `.github/workflows/mac-app.yml` | Builds and tests the app on real Macs, and keeps it to download |
 | `engine/engine.js` | The real map drawing engine, from stage 1. No dependencies |
 | `engine/data/` | Finished map data the engine reads. Built by `tools/`, so do not edit by hand |
 | `engine/fonts/` | Montserrat and Barlow, packaged |
-| `clips/*.json` | The five test clips, in the format under "How a map is stored" |
+| `clips/*.json` | The five test clips, and one clip in each look (`look-*.json`), in the format under "How a map is stored" |
 | `tools/export.py` | Clip to PNG frames to MP4. Also live preview and stills |
-| `tools/check_clip.py`, `tools/check_geo.py` | Checks for finished videos and for map data |
+| `tools/check_clip.py`, `tools/check_see_through.py`, `tools/check_geo.py` | Checks for finished videos and for map data |
 | `tools/fetch_data.py`, `build_geo.py`, `build_relief.py` | Rebuild `engine/data/` from the originals |
 | `data/SOURCES.md` | Where the data came from, licences, disputed borders, how to rebuild |
 | `prototype/run.py` | Opens the working prototype: `python3 run.py`, then http://127.0.0.1:8130 |
@@ -113,7 +120,7 @@ Every mark also has:
 - `when`: `'moving'` or `'after'`.
 - `until`: the number of the shot that removes it. Missing means it stays to the end.
 
-If `color` is missing, the look's default colour is used.
+If `color` is missing, the look's default colour is used. `img` is the user's own picture: a 512 x 512 copy, written into the map file itself.
 
 On disk each map is `Maps/<id>.json`: the fields above, plus `format: 1`, `id`, `changed` (a date) and, for the four samples, `example: true`. If you change the format, raise the number and keep reading the old one.
 
@@ -129,14 +136,20 @@ Electron, with React for the screens. Plain files, no framework beyond that.
 | `ui/App.jsx` | The list of maps, and when to save |
 | `ui/Editor.jsx` | Everything that happens to an open map. `Bar`, `Stage`, `Panel` and `Shots` only draw the pieces |
 | `ui/places.js` | Search, city dots and snapping |
-| `ui/maps.js` | Names, the four samples, and the shortest a shot can be |
+| `ui/maps.js` | Names, the four samples, the shortest a shot can be, and what "Change place" does |
+| `ui/MakeVideo.jsx`, `ui/ChangePlace.jsx` | The Make video sheet, and the Change place box |
 | `test/` | The suites. `MERIDIAN_APP` tests a packaged app, `MERIDIAN_WINDOW=1080x672` a small window, `MERIDIAN_PICTURES` keeps pictures of the screens |
-| `tools/package.mjs` | Makes `Meridian.app` and the disk image |
+| `tools/package.mjs` | Makes `Meridian.app` and the disk image, with `How to open Meridian.txt` in it |
 | `tools/pictures.py` | Redraws the look buttons and the icon. Run it if the looks change |
 
-- **Maps are in `~/Library/Application Support/Meridian/Maps`,** one file each, with the version before the last change beside it. A save happens a sixth of a second after a change, is written under another name and then swapped in. Quitting waits for it.
-- **Videos go to Movies.** An old file is never written over: the next one is "Egypt 2.mp4". A half-made video lives in `Unfinished videos` and is removed if anything goes wrong.
-- **`video/draw.js` must give the same picture as `tools/export.py`.** Several hidden windows draw frames on the processor, one collects them in order for ffmpeg. Drawing them on the graphics chip made the app itself stutter in tests without a real one; nobody has tried it on a real Mac's chip, and it may be quicker there. 15 seconds of 4K took 11 minutes on GitHub's small 3-core Mac when only one window was drawing; now two do there, and up to five on a real MacBook.
+- **Maps are in `~/Library/Application Support/Meridian/Maps`,** one file each, with the version before the last change beside it. A save happens a sixth of a second after a change, is written under another name and then swapped in. Quitting waits for it. A save that fails, as on a full disk, is told and tried again every 4 seconds; quitting asks first.
+- **Videos go to Movies.** The big button never writes over an old file: the next one is "Egypt 2.mp4". Only "Replace the old file" does, and the old one stays whole until the new one is finished. Which file belongs to which map is kept in `Videos.json`. A half-made video lives in `Unfinished videos` and is removed if anything goes wrong.
+- **The see-through video is ProRes 4444 in a MOV, with "straight" alpha:** colours are not mixed with black at the edges. The file cannot say so itself, so the app tells the user which Resolve setting to try if edges look wrong. The background names are left out of it.
+- **Resolve may go on showing the old picture after a file is replaced,** until it is opened again. Users report this; nobody has tried it here. The app says so after a replacement.
+- **Room on the disk is checked before a video starts.** The guess is in `KINDS` in `main/video.js`, about twice what a busy map took.
+- **A sleep, or a graphics chip that goes missing, may not spoil a video.** `video/draw.js` looks at every frame before it hands it on, and draws it again if it is empty. `test/trouble.mjs` compares such a video with an undisturbed one, frame by frame.
+- **"Change place" always makes a copy.** It moves the camera of every shot that shows the place, keeps the moves and lengths, and lists words that came along and are probably wrong now.
+- **`video/draw.js` must give the same picture as `tools/export.py`.** Several hidden windows draw frames on the processor, one collects them in order for ffmpeg. Drawing them on the graphics chip made the app itself stutter in tests without a real one; nobody has tried it on a real Mac's chip, and it may be quicker there. 15 seconds of 4K take about eight and a half minutes on GitHub's small 3-core Mac, where two windows draw. A real MacBook uses up to five; nobody has timed it there.
 - **Nothing goes online.** Every request that is not to the app's own files is refused in `main.js`.
 - **The hint bar over the map must not catch clicks meant for the map.** Clicks go through its words, and it moves to the bottom when the last point is near the top.
 - **Keep the app usable in its smallest window** (1080 x 700). A test on a Mac with a small screen found lost clicks and a hidden tool.
@@ -149,8 +162,8 @@ What the app does that the prototype did not. The owner has not commented on the
 - Highlight has a switch between countries, and states and provinces. When close in, the click menu offers the state too.
 - A clip can be at most 120 seconds long.
 - Space plays and pauses. Arrow keys and Enter work in the search list.
-
-Left out on purpose until stage 3: see-through video, "Replace the old file", "Show in Finder", "Change place".
+- "Everything except the map" is also shown on the map itself, over a checkerboard, while the Make video sheet is open. The sheet starts at "Whole map" each time a map is opened, so nobody makes a see-through video by accident.
+- Own pictures: a photo fills the circle, a logo with a see-through background is shown whole. SVG works. iPhone photos (HEIC) are read by the Mac itself, and that path has not been tried with a real one.
 
 ## The engine
 
@@ -163,7 +176,7 @@ Left out on purpose until stage 3: see-through video, "Replace the old file", "S
 - `render(canvas, frame)` draws that moment at whatever size the canvas is.
 - `hit` also says which state or province is under a point, if you ask. Routes and markers may use longitudes past 180, so Tokyo to Los Angeles crosses the Pacific.
 - Options: `{ clear: true }` for a see-through background, `{ exact: true }` for export.
-- `plan`, `total` handle timing. `hit`, `project`, `back` convert between screen and map. `fit`, `fitPts` choose a camera.
+- `plan`, `total` handle timing. `hit`, `project`, `back` convert between screen and map. `fit`, `fitPts` choose a camera. `chip` gives the graphics chip's context, to see whether it was lost.
 
 Things that will catch you out:
 
@@ -176,7 +189,10 @@ Things that will catch you out:
 - **Chromium moves perfectly level or upright lines in hops of about a fifth of a pixel.** Slow drifts show this on straight desert borders if you measure it, not if you look. Drawing at double size and shrinking would cure it.
 - **Mark sizes scale from a 1280-pixel-wide frame.** Do not hard-code pixel sizes.
 - **Hand-drawn circles and arrows change shape 12 times a second,** on purpose.
-- **Names stay put on the map.** Their place is worked out from the shot's resting camera, never from the moving one. A country whose usual name spot is out of frame is named in the roomiest part that is in it.
+- **Names stay put on the map.** Their place is worked out from the shot's resting camera, never from the moving one, and all names of a shot at once in a fixed order (`plot`). Otherwise two drawing windows could disagree, and names would flicker in the video.
+- **Names of highlighted countries look for room:** inside the country on one line, on two, or on its side; else beside it, rather over the sea than over a neighbour. They keep clear of routes, markers and words, also of those in later shots. The quiet background names are left out if there is no free spot.
+- **Countries a few pixels wide are lit up as a dot,** such as Vatican City.
+- **The darker edge of the frame lies under names and marks,** so that they stay easy to read, and look the same in the see-through video.
 
 What stage 1 changed in how a clip behaves. The owner has not commented on these:
 

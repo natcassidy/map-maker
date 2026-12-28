@@ -6,8 +6,8 @@ export const leftWords = (s) => (s === null || s === undefined ? 'Working out ho
 const KINDS = [['map', 'Whole map', 'A finished shot for your timeline'], ['clear', 'Everything except the map', 'See-through background, to lay over footage']], long = (s) => s.toFixed(1) + ' seconds';
 
 export function MakeVideo({ ed, job }) {
-  const [how, setHow] = useState(kept), [seen, setSeen] = useState(ed.past), [files, setFiles] = useState(null), S = ed.state, { kind } = S, id = ed.props.map.id, name = S.name.trim() || 'My map', secs = ed.total() + 2, mine = job.map === id, making = job.state === 'making';
-  useEffect(() => { let on = true; window.computer.video.names({ id, name, kind }).then((f) => { if (on) setFiles(f); }); return () => { on = false; }; }, [id, name, kind, job.state]);
+  const [how, setHow] = useState(kept), [seen, setSeen] = useState(ed.past), [found, setFiles] = useState(null), S = ed.state, { kind } = S, id = ed.props.map.id, name = S.name.trim() || 'My map', secs = ed.total() + 2, mine = job.map === id, making = job.state === 'making', files = found && found.kind === kind ? found : null; /* never the answer to an earlier question */
+  useEffect(() => { let on = true; window.computer.video.names({ id, name, kind }).then((f) => { if (on) setFiles({ ...f, kind }); }); return () => { on = false; }; }, [id, name, kind, job.state]);
   const set = (o) => { const n = { ...how, ...o }; setSeen(job); setHow(n); localStorage.setItem(KEEP, JSON.stringify(n)); }, told = mine && job.state !== 'idle' && seen !== job && job.kind === kind; /* a finished message goes away once a setting or the map is changed */
   const make = (replace) => window.computer.video.make({ map: { id, name, look: S.look, shots: S.shots }, kind, replace, ...how }), old = files && files.old, same = old && old.size === how.size && old.fps === +how.fps && Math.abs(old.secs - secs) < .05;
   return (<div role="dialog" aria-label="Make video" className="sheet">

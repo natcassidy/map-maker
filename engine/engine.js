@@ -145,8 +145,9 @@
   }
   /* All names of highlighted countries in a shot are placed at once, always in the same order, so that every frame agrees on where they are. */
   function plot(shots, i) {
-    var cam = shots[i].cam, marks = [].concat.apply([], shots.slice(0, i + 1).map(function (z) { return z.marks.filter(function (m) { return typeof m.until !== 'number' || i < m.until; }).map(function (m) { return Object.assign({}, m, { home: z.cam }); }); }));
-    var M = { cam: cam, k: 1280 / (cam.deg * D), full: taken(marks, cam), at: {}, beside: [] }, keys = []; marks.forEach(function (m) { if (m.kind === 'hl') m.keys.forEach(function (q) { if (PLACE[q] && keys.indexOf(q) < 0) keys.push(q); }); });
+    var cam = shots[i].cam, all = [].concat.apply([], shots.map(function (z, a) { return z.marks.filter(function (m) { return typeof m.until !== 'number' || i < m.until; }).map(function (m) { return Object.assign({}, m, { home: z.cam, shot: a }); }); })), marks = all.filter(function (m) { return m.shot <= i; });
+    /* A highlighted country keeps its name in the shots after this one, so it also makes room for what comes later. The quiet names belong to one shot. */
+    var M = { cam: cam, k: 1280 / (cam.deg * D), now: taken(marks, cam), full: taken(all, cam), at: {}, beside: [] }, keys = []; marks.forEach(function (m) { if (m.kind === 'hl') m.keys.forEach(function (q) { if (PLACE[q] && keys.indexOf(q) < 0) keys.push(q); }); });
     keys.forEach(function (q) { M.at[q] = nameIn(M, q, 0); }); keys.forEach(function (q) { if (!M.at[q]) M.at[q] = beside(M, q, keys); }); return M;
   }
   function halves(t) { /* where to break a long name: 'BOSNIA AND' 'HERZEGOVINA' */
@@ -155,7 +156,7 @@
   function onLand(x, y) { COUNTRIES = COUNTRIES || Object.keys(PLACE).filter(function (q) { return !PLACE[q].state; }); return COUNTRIES.some(function (q) { var b = PLACE[q].box; return y >= b[1] && y <= b[3] && inside(q, x, y); }); }
   function toMap(M, x, y, o) { o.lon = (mx(M.cam.lon) + (x - 640) / M.k) / D; o.lat = ilat(my(M.cam.lat) + (y - 360) / M.k); o.deg = M.cam.deg; return o; }
   function nameIn(M, key, faint) {
-    var cam = M.cam, k = M.k, at = spot(key, cam), full = M.full; if (!at) return null;
+    var cam = M.cam, k = M.k, at = spot(key, cam), full = faint ? M.now : M.full; if (!at) return null;
     var land = landOf(key, cam), u = [640 + (mx(at.lon) - mx(cam.lon)) * k, 360 + (my(at.lat) - my(cam.lat)) * k], t = EN[key].toUpperCase(), best = null, two = !faint && halves(t), size = function (x) { return ruler(x, 1) + .24 * (x.length - 1); }, wide = size(t), wide2 = two && Math.max(size(two[0]), size(two[1]));
     (faint ? [0] : two ? [0, 2, 1] : [0, 1]).forEach(function (way) { var rot = way === 1, less = [0, 16, 5][way]; /* one line, upright; in two lines; or on its side */ for (var z = faint ? 15 : 34; z >= (faint ? 15 : 12); z -= 2) {
       var w = Math.ceil(((way === 2 ? wide2 : wide) * z + (faint ? 4 : 26)) / CELL), h = Math.ceil((z * (way === 2 ? 2.1 : .9) + (faint ? 0 : 8)) / CELL), a = rot ? h : w, b = rot ? w : h, all = a * b; if (best && best.s > 1.1 * z - less) break;
