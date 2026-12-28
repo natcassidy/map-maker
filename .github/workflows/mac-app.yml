@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix: { os: [macos-15, macos-26] }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults: { run: { working-directory: app } }
     env:
       MERIDIAN_APP: ${{ github.workspace }}/app/release/Meridian-darwin-arm64/Meridian.app/Contents/MacOS/Meridian

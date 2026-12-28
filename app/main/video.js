@@ -58,7 +58,7 @@ export class Video {
   }
 }
 
-/* how many windows draw at once: leaves room for the app itself, and for computers with little memory */
-function hands(w) { const spare = Math.max(1, Math.min(4, os.cpus().length - 2)); return w > 2000 && os.totalmem() < 10e9 ? Math.min(2, spare) : spare; }
+/* How many windows draw at once. They run at low priority, so the app stays smooth. Each needs about 1.3 GB of memory for 4K and a third of that for HD. */
+function hands(w) { const cores = os.cpus().length, memory = Math.floor(os.totalmem() / (w > 2000 ? 3e9 : 1e9)); return Math.max(1, Math.min(5, cores < 8 ? cores - 1 : cores - 3, memory)); }
 
 export function fileName(s) { return String(s || '').replace(/[\u0000-\u001f/\\:*?"<>|]+/g, '-').replace(/\s+/g, ' ').replace(/^[\s.]+|[\s.]+$/g, '').slice(0, 80).trim() || 'My map'; }

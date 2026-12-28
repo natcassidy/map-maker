@@ -9,7 +9,7 @@ const here = path.dirname(fileURLToPath(import.meta.url)), all = fs.readdirSync(
 if (process.platform === 'linux' && !process.env.DISPLAY) process.exit(spawnSync('xvfb-run', ['-a', '-s', '-screen 0 1600x1000x24', process.execPath, ...process.argv.slice(1)], { stdio: 'inherit' }).status ?? 1); /* no screen here: use a pretend one */
 const t0 = Date.now(), order = ['video', 'interface', 'tools', 'saving', 'places'], line = want.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b)), codes = [], hands = Math.max(2, os.cpus().length - 1); /* the longest first, and never more at once than the computer can take */
 const one = (n) => new Promise((done) => {
-  let out = ''; const p = spawn(process.execPath, [path.join(here, n + '.mjs')], { stdio: ['ignore', 'pipe', 'pipe'] }), late = setTimeout(() => { out += 'FAIL ' + n + ': took too long\n'; p.kill('SIGKILL'); }, 12 * 60000);
+  let out = ''; const p = spawn(process.execPath, [path.join(here, n + '.mjs')], { stdio: ['ignore', 'pipe', 'pipe'] }), late = setTimeout(() => { out += 'FAIL ' + n + ': took too long\n'; p.kill('SIGKILL'); }, (n === 'big' ? 24 : 12) * 60000);
   p.stdout.on('data', (b) => process.stdout.write(b)); p.stderr.on('data', (b) => { out += b; }); p.on('close', (c) => { clearTimeout(late); process.stdout.write(out + (c ? 'FAIL ' : 'ok ') + `${n} (${Math.round((Date.now() - t0) / 1000)} s)\n`); codes.push(c); done(); });
 });
 await Promise.all(Array.from({ length: hands }, async () => { while (line.length) await one(line.shift()); }));

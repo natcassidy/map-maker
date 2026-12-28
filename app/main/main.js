@@ -18,6 +18,8 @@ const movies = () => { if (!test) return app.getPath('videos'); const d = path.j
 
 if (process.platform === 'linux') { app.commandLine.appendSwitch('use-angle', 'swiftshader'); app.commandLine.appendSwitch('enable-unsafe-swiftshader'); app.commandLine.appendSwitch('disable-accelerated-2d-canvas'); } /* only for tests: the build machine has no graphics chip */
 
+app.commandLine.appendSwitch('disable-renderer-backgrounding'); /* a video goes on at full speed while you work in another app */
+
 /* Two copies would write over each other's maps, so a second one just brings the first forward. */
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });

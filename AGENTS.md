@@ -136,7 +136,7 @@ Electron, with React for the screens. Plain files, no framework beyond that.
 
 - **Maps are in `~/Library/Application Support/Meridian/Maps`,** one file each, with the version before the last change beside it. A save happens a sixth of a second after a change, is written under another name and then swapped in. Quitting waits for it.
 - **Videos go to Movies.** An old file is never written over: the next one is "Egypt 2.mp4". A half-made video lives in `Unfinished videos` and is removed if anything goes wrong.
-- **`video/draw.js` must give the same picture as `tools/export.py`.** Several hidden windows draw frames on the processor, one collects them in order for ffmpeg. Drawing them on the graphics chip made the app itself stutter.
+- **`video/draw.js` must give the same picture as `tools/export.py`.** Several hidden windows draw frames on the processor, one collects them in order for ffmpeg. Drawing them on the graphics chip made the app itself stutter in tests without a real one; nobody has tried it on a real Mac's chip, and it may be quicker there. 15 seconds of 4K took 11 minutes on GitHub's small 3-core Mac when only one window was drawing; now two do there, and up to five on a real MacBook.
 - **Nothing goes online.** Every request that is not to the app's own files is refused in `main.js`.
 - **The hint bar over the map must not catch clicks meant for the map.** Clicks go through its words, and it moves to the bottom when the last point is near the top.
 - **Keep the app usable in its smallest window** (1080 x 700). A test on a Mac with a small screen found lost clicks and a hidden tool.

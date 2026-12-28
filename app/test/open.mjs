@@ -36,5 +36,5 @@ export async function open(home = newHome()) {
 /* one line per check. A suite ends with done(), which also fails it if the screens reported an error */
 export function checker(name) {
   let bad = 0; const ok = (what, good, extra = '') => { console.log((good ? 'PASS ' : 'FAIL ') + name + ': ' + what + (good || extra === '' ? '' : '  -> ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)))); if (!good) bad++; return !!good; };
-  ok.done = async (T) => { ok('no errors along the way', !T.errors.length, T.errors.slice(0, 3)); await T.app.close().catch(() => {}); process.exit(bad ? 1 : 0); }; return ok;
+  ok.done = async (T) => { ok('no errors along the way', !T.errors.length, T.errors.slice(0, 3)); await T.app.close().catch(() => {}); fs.rmSync(T.home, { recursive: true, force: true, maxRetries: 5 }); process.exit(bad ? 1 : 0); }; return ok;
 }
