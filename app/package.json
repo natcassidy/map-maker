@@ -1,0 +1,26 @@
+{
+  "name": "meridian",
+  "productName": "Meridian",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Makes animated map clips for videos",
+  "type": "module",
+  "main": "main/main.js",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "start": "node tools/build.mjs && electron .",
+    "test": "node tools/build.mjs && node test/run.mjs",
+    "package": "node tools/build.mjs && node tools/package.mjs"
+  },
+  "dependencies": {
+    "ffmpeg-static": "5.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1"
+  }
+}

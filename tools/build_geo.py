@@ -15,7 +15,7 @@ countries point at it. That is why no gap or double line can appear between them
   places[k].polys    [[ring, ...], ...]; a ring is a list of arc numbers, ~n meaning arc n walked backwards
   coast / borders / disputed   the arc numbers to draw as each kind of line
 """
-import collections, io, json, math, os, sys, zipfile
+import collections, io, json, math, os, re, sys, unicodedata, zipfile
 import numpy as np
 import shapefile
 import shapely
@@ -36,7 +36,8 @@ NAMES = {"USA": "United States", "COD": "DR Congo", "COG": "Congo", "CIV": "Ivor
          "TUR": "Turkey", "CZE": "Czechia", "SWZ": "Eswatini", "MKD": "North Macedonia", "ARE": "United Arab Emirates", "DOM": "Dominican Republic", "GNQ": "Equatorial Guinea",
          "SSD": "South Sudan", "ESH": "Western Sahara", "SLB": "Solomon Islands", "GBR": "United Kingdom", "PSE": "Palestine", "TLS": "East Timor", "FSM": "Micronesia",
          "MHL": "Marshall Islands", "ATG": "Antigua and Barbuda", "KNA": "Saint Kitts and Nevis", "VCT": "Saint Vincent and the Grenadines", "CPV": "Cape Verde",
-         "CYN": "Northern Cyprus", "VAT": "Vatican City", "STP": "Sao Tome and Principe", "FLK": "Falkland Islands"}
+         "CYN": "Northern Cyprus", "VAT": "Vatican City", "STP": "Sao Tome and Principe", "FLK": "Falkland Islands",
+         "RUS": "Russia", "KOR": "South Korea", "PRK": "North Korea", "LAO": "Laos", "BRN": "Brunei", "FRO": "Faroe Islands", "MAC": "Macau"}
 # Name position where Natural Earth's own is awkward, and the part of a scattered country that a "zoom to" should frame.
 CENTRE = {"USA": [-98, 39.5], "RUS": [96, 63], "NOR": [9, 61.5], "CHL": [-70.5, -36], "HRV": [16.5, 45.4], "VNM": [106, 16]}
 MAIN = {"USA": [-125, 24.4, -66.9, 49.4], "RUS": [27, 41, 180, 74], "NOR": [4.5, 57.9, 31.1, 71.2], "NZL": [166, -47.5, 179, -34], "FJI": [177, -19.3, 180, -16]}
@@ -290,11 +291,18 @@ def states():
 
 
 def cities():
-    rows = []
+    """English names, as a viewer would expect to read them. `also` holds other spellings, so that searching for them works."""
+    plain = lambda t: re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().lower())
+    usual = {"New York City": "New York", "Washington": "Washington, D.C."}; rows = []
     for r, s in read("ne_10m_populated_places"):
-        rows.append([r["NAME"], round(r["LONGITUDE"], 4), round(r["LATITUDE"], 4), KEY_FIX.get(r["ADM0_A3"], r["ADM0_A3"]), r["ADM1NAME"] or "", int(r["POP_MAX"]), r["SCALERANK"], 1 if r["ADM0CAP"] == 1 else 0, r["NAMEASCII"] if r["NAMEASCII"] != r["NAME"] else ""])
+        first = " ".join((r["NAME"] or "").split()); name = " ".join((r["NAME_EN"] or first).split()); name = usual.get(name, name) if r["ADM0_A3"] == "USA" and r["POP_MAX"] > 3e6 else name
+        also = []
+        for t in [first, r["NAMEASCII"] or "", *re.split(r"[|,]", r["NAMEALT"] or "")]:
+            t = " ".join(t.split())
+            if plain(t) and plain(t) not in [plain(x) for x in [name, *also]]: also.append(t)
+        rows.append([name, round(r["LONGITUDE"], 4), round(r["LATITUDE"], 4), KEY_FIX.get(r["ADM0_A3"], r["ADM0_A3"]), r["ADM1NAME"] or "", int(r["POP_MAX"]), r["SCALERANK"], 1 if r["ADM0CAP"] == 1 else 0, "|".join(also)])
     rows.sort(key=lambda r: -r[5]); print(f"cities: {len(rows)}")
-    save("cities.json", {"columns": ["name", "lon", "lat", "country", "state", "people", "rank", "capital", "plain"], "rows": rows})
+    save("cities.json", {"columns": ["name", "lon", "lat", "country", "state", "people", "rank", "capital", "also"], "rows": rows})
 
 
 if __name__ == "__main__":

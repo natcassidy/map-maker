@@ -29,6 +29,7 @@ To sharpen another place, add its square and its neighbours to `SHARP` in `tools
   Natural Earth's own (`SOL` Somaliland, `CYN` Northern Cyprus, `BRT` Bir Tawil and a few reefs). Kosovo is `XKX`.
 - **Four slivers are folded into the country around them**, so a highlight has no hole: Baikonur into Kazakhstan, Guantanamo Bay into Cuba,
   the UN buffer zone into Cyprus, Brazilian Island into Brazil.
+- **Names are the everyday English ones:** Russia, South Korea, Laos. Cities also carry their other spellings (Bombay, Kiev), so that searching for those works.
 - **Hairline gaps** in the original, such as one along the Halaib Triangle, are closed.
 - **The US and Canada border on the 49th parallel** is moved to exactly 49 degrees. Natural Earth draws it about 800 m too far south.
 - **The Fraser River is carried on for its last 4 km,** to its mouth near Vancouver, by hand. Natural Earth's stops short of the detailed coast.

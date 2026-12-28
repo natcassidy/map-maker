@@ -1,0 +1,44 @@
+name: Mac app
+# Builds the app on real Apple Silicon Macs, tries the finished app there, and keeps it to download for 30 days. Free, because this repository is public.
+on:
+  push:
+    paths: ['app/**', 'engine/**', '.github/workflows/mac-app.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mac-app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-26] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults: { run: { working-directory: app } }
+    env:
+      MERIDIAN_APP: ${{ github.workspace }}/app/release/Meridian-darwin-arm64/Meridian.app/Contents/MacOS/Meridian
+      MERIDIAN_PICTURES: ${{ github.workspace }}/pictures
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm ci && npx install-electron
+      - name: Make the app
+        run: |
+          uname -m; sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu
+          npm run package
+          codesign -dv release/Meridian-darwin-arm64/Meridian.app 2>&1 | head; ls -lh release/*.dmg; file release/Meridian-darwin-arm64/Meridian.app/Contents/Resources/ffmpeg
+      - name: Keep the app
+        uses: actions/upload-artifact@v4
+        with: { name: 'Meridian for Mac (${{ matrix.os }})', path: app/release/Meridian.dmg, retention-days: 30, if-no-files-found: error }
+      - name: Try the finished app
+        run: mkdir -p "$MERIDIAN_PICTURES"; npm test
+      - name: Make a 15 second video in 4K
+        if: ${{ !cancelled() }}
+        run: npm test -- big
+      - name: Keep the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with: { name: 'Pictures (${{ matrix.os }})', path: pictures, retention-days: 7 }

@@ -1,0 +1,68 @@
+/* The right-hand side: whatever can be set for the thing that is picked, and nothing else. */
+import { Art, Cross, LABELS, Line, TOOLS } from './icons.jsx';
+import { PlaceInput } from './PlaceInput.jsx';
+import { STYLES } from './maps.js';
+
+const Pick = ({ on, className = '', children, ...o }) => <button type="button" aria-pressed={!!on} className={'pick ' + className} {...o}>{children}</button>;
+const Tick = ({ children, ...o }) => <label className="tick"><span>{children}</span><input type="checkbox" {...o} /></label>;
+
+export function Panel({ ed }) {
+  const S = ed.state, { tool } = S, m = (S.playing && !S.solo) || S.draft || (tool !== 'move' && tool !== 'highlight' && !(S.playing && S.solo)) ? null : ed.cur();
+  const title = m ? m.name : tool === 'route' ? 'New route' : tool !== 'move' ? TOOLS[tool][0] : S.shots[S.sel].name;
+  return (<section aria-label="Settings" className="panel">
+    <div className="title"><h2>{title}</h2>{m && <button type="button" className="quiet" aria-label={'Remove ' + { hl: 'highlight', line: 'route', icon: 'marker', point: 'label' }[m.kind]} onClick={() => ed.removeMark()}>Remove</button>}</div>
+    {m ? <Mark ed={ed} m={m} key={m.id} /> : tool === 'route' ? <HowTo n={S.draft ? S.draft.pts.length : 0} /> : tool === 'highlight' ? <Highlighting ed={ed} /> : tool === 'marker' ? <><p>Pick one, then click the map.</p><Icons ed={ed} /></> : tool === 'label' ? <><p>Pick a style, then click the map.</p><Styles ed={ed} /></> : <Shot ed={ed} />}
+  </section>);
+}
+
+function Highlighting({ ed }) {
+  const { parts } = ed.state;
+  return (<><p>{parts ? 'Click a state or province to colour it. Click it again to take the colour off.' : 'Click a country to colour it. Click it again to take the colour off.'}</p>
+    <div className="pair"><Pick on={!parts} onClick={() => ed.setState({ parts: false })}>Countries</Pick><Pick on={parts} onClick={() => ed.setState({ parts: true })}>States and provinces</Pick></div></>);
+}
+
+const HowTo = ({ n }) => { const now = Math.min(n, 2); return (<><ol className="howto">{['Click where it starts', 'Click each place it passes through', 'Double-click to finish'].map((t, i) => <li key={t} className={i === now ? 'now' : i < now ? 'past' : ''}><span>{i + 1}</span>{t}</li>)}</ol><p className="note">Drag the map if the route goes past the edge. The white dots are cities: click one to stop there. Zoom in and more appear.</p></>); };
+
+const Icons = ({ ed, m }) => <div className="icons">{Object.keys(ed.C.icons).map((k) => <Pick key={k} on={m ? !m.img && m.icon === k : ed.state.icon === k} aria-label={ed.C.icons[k].n} title={ed.C.icons[k].n} onClick={() => { ed.setState({ icon: k }); if (m) ed.tweak({ icon: k, img: undefined, ...(m.text ? {} : { name: 'Marker: ' + ed.C.icons[k].n }) }); }}><Art k={k} /></Pick>)}</div>;
+const Styles = ({ ed, m }) => <div className="styles">{LABELS.map(([k, n, d]) => <Pick key={k} on={m ? m.style === k : ed.state.pstyle === k} onClick={() => { ed.setState({ pstyle: k }); if (m) ed.tweak({ style: k, name: STYLES[k] + ': ' + (m.text || 'no words') }); }}><Line d={d} w={34} h={26} box="0 0 34 26" width={2.6} />{n}</Pick>)}</div>;
+
+/* a picture from the computer, made small and kept inside the map's own file */
+async function smaller(file) { const im = await createImageBitmap(file), z = Math.min(1, 512 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * z)); c.height = Math.max(1, Math.round(im.height * z)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/png'); }
+
+function Mark({ ed, m }) {
+  const K = ed.C.looks[ed.state.look], own = ed.own(), shots = ed.state.shots, others = K.hl.filter((_, i) => i !== 1).slice(0, 4), pal = m.kind === 'hl' ? K.hl : [m.kind === 'line' ? K.line : K.pen, ...others], hex = m.color || pal[0];
+  const image = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const img = await smaller(f); if (ed.cur() && ed.cur().id === m.id) ed.tweak({ img }); } catch { ed.props.onTrouble('That picture could not be opened. Try a JPG or PNG.'); } };
+  return (<>
+    {m.kind === 'icon' && <><Icons ed={ed} m={m} /><label className="own">{m.img ? 'Change my image' : 'Use my own image'}<input type="file" accept="image/*" aria-label="Use my own image" onChange={image} /></label></>}
+    {m.kind === 'point' && <Styles ed={ed} m={m} />}
+    {(m.kind === 'icon' || m.kind === 'point') && <label className="field">Words<input ref={ed.r('words')} type="text" data-map="" maxLength={32} value={m.text || ''} onChange={(e) => ed.setWords(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }} /></label>}
+    {m.kind === 'line' && <Route ed={ed} m={m} />}
+    <div className="swatches">{pal.map((c, i) => <button type="button" key={c + i} aria-label={'Colour ' + (i + 1)} aria-pressed={hex === c} onClick={() => ed.tweak({ color: m.kind !== 'hl' && !i ? undefined : c })}><span style={{ background: c }} /></button>)}</div>
+    {m.kind === 'icon' && <div className="sizes">{[['Small', .72], ['Medium', 1], ['Large', 1.45]].map(([n, z]) => <Pick key={n} on={(m.size || 1) === z} onClick={() => ed.tweak({ size: z })}>{n}</Pick>)}</div>}
+    {m.kind === 'hl' && <div className="group"><span className="head">In this colour</span><div className="members">{m.keys.map((k) => <button type="button" key={k} aria-label={'Remove ' + ed.C.names[k]} onClick={() => ed.dropKey(k)}>{ed.C.names[k]}<Cross /></button>)}</div></div>}
+    {m.kind === 'line' && <div><Tick checked={!!m.follow} onChange={(e) => ed.tweak({ follow: e.target.checked || undefined, when: e.target.checked ? 'moving' : 'after' })}>Camera follows it</Tick><Tick checked={!!m.dash} onChange={(e) => ed.tweak({ dash: e.target.checked || undefined })}>Dashed</Tick></div>}
+    {own > 0 && !m.follow && <div className="group"><span className="head">Appears</span><div className="pair">{[['moving', 'While the map is moving'], ['after', 'After it stops']].map(([v, n]) => <Pick key={v} on={m.when === v} onClick={() => ed.tweak({ when: v })}>{n}</Pick>)}</div></div>}
+    {own < shots.length - 1 && <label className="field">Goes away<select value={m.until === undefined ? 'end' : String(m.until)} onChange={(e) => ed.tweak({ until: e.target.value === 'end' ? undefined : +e.target.value })}><option value="end">Never, it stays to the end</option>{shots.map((s, i) => (i > own ? <option key={s.id} value={i}>When {s.name} starts</option> : null))}</select></label>}
+  </>);
+}
+
+function Route({ ed, m }) {
+  const z = m.pts.length - 1, S = ed.state, rows = m.pts.map((_, i) => ({ i, name: (m.names || [])[i] || '', end: i === 0 || i === z })).filter((s) => s.end || s.name || s.i === S.pt);
+  return (<>
+    <div className="stops">{rows.map(({ i, name, end }) => <div key={i} className={i === S.pt ? 'stop picked' : 'stop'}>
+      <span>{i === 0 ? 'Start' : i === z ? 'End' : 'Stop'}</span>
+      <PlaceInput data-map="" label={i === 0 ? 'Where it starts' : i === z ? 'Where it ends' : 'Stop'} hint={end ? 'Type a city or a name' : 'Name this stop'} value={name} kinds="city" auto={end} box={i === S.pt ? ed.r('stopIn') : undefined} onText={(v) => ed.nameStop(i, v)} onPick={(p) => ed.moveStop(i, p)} onFocus={() => { if (S.pt !== i) ed.setState({ pt: i }); }} maxLength={32} />
+      {z > 1 && <button type="button" className="drop" aria-label={'Remove ' + (name || 'this point')} title="Remove" onClick={() => ed.dropPoint(i)}><Cross /></button>}
+    </div>)}<p className="note">Drag the line to bend it. Drag a dot to move it. Click a dot to name it as a stop.</p></div>
+    <div className="group"><span className="head">What travels along it</span><div className="riders">{['none', 'ship', 'plane', 'train', 'car', 'person'].map((k) => { const n = k === 'none' ? 'Just the line' : ed.C.icons[k].n; return <Pick key={k} on={(m.rider || 'none') === k} aria-label={n} title={n} onClick={() => ed.setRider(k)}><Art k={k} size={24} /></Pick>; })}</div></div>
+  </>);
+}
+
+function Shot({ ed }) {
+  const S = ed.state, s = S.shots[S.sel], last = S.shots.length - 1;
+  return (<>
+    <Tick checked={!!s.still} onChange={(e) => { const v = e.target.checked; ed.edit((x) => { x[S.sel].still = v || undefined; }); }}>Flat and still<small>Stops the gentle drift and tilt in this shot.</small></Tick>
+    <div className="shotdo"><button type="button" className="quiet" disabled={S.sel === 0} onClick={() => ed.moveShot(-1)}>Move earlier</button><button type="button" className="quiet" disabled={S.sel === last} onClick={() => ed.moveShot(1)}>Move later</button><button type="button" className="quiet" disabled={!last} onClick={() => ed.removeShot()}>Delete shot</button></div>
+    <div className="looks"><h3>Look of the whole map</h3><div>{['field', 'night', 'news', 'clean'].map((k) => <button type="button" key={k} aria-pressed={S.look === k} onClick={() => ed.setLook(k)}><img src={`/assets/look-${k}.jpg`} alt="" />{ed.C.looks[k].name}</button>)}</div></div>
+  </>);
+}
