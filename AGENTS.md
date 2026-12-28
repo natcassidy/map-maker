@@ -10,8 +10,9 @@ Read this file, then `PLAN.md`. Do only the stage you were given, and stop at it
 
 - The owner looks at one clip in each look (`clips/look-*.json`) and says yes or no.
 - The owner puts a whole map and a see-through video in DaVinci Resolve. Nobody has recorded doing that, for any video from this project.
-- The owner decides about a paid Apple account (about 99 US dollars a year). Without it a Mac refuses the app until the user presses "Open Anyway" in System Settings, once for each new version. Nobody has tried those clicks yet: the test takes the "downloaded" mark off with a command instead. Do not add signing before they say yes.
 - Two or three YouTubers try it. `PLAN.md` has a sheet for watching them. Their problems come first after that.
+
+Decided on 28 December 2026: **no paid Apple account.** The owner uses the app only on their own Mac. So do not add signing, and do not ask again unless they want to give the app to other people. The Mac refuses each new version until "Open Anyway" is pressed in System Settings. Nobody has tried those clicks yet: the test takes the "downloaded" mark off with a command instead.
 
 When a gate is passed, a decision is made or a stage ends, update this section and the table below in the same change.
 
