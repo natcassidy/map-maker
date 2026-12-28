@@ -10,8 +10,11 @@ Read this file, then `PLAN.md`. Do only the stage you were given, and stop at it
 
 - The owner looks at one clip in each look (`clips/look-*.json`) and says yes or no.
 - The owner puts a whole map and a see-through video in DaVinci Resolve. Nobody has recorded doing that, for any video from this project.
-- The owner decides about a paid Apple account (about 99 US dollars a year). Without it a Mac refuses the app until the user presses "Open Anyway" in System Settings, once for each new version. Nobody has tried those clicks yet: the test takes the "downloaded" mark off with a command instead. Do not add signing before they say yes.
 - Two or three YouTubers try it. `PLAN.md` has a sheet for watching them. Their problems come first after that.
+
+**Reworked on 28 December 2026.** An agent looked at the app as a video editor would, and the owner said to rework the four worst problems: typed times, fading out, disputed borders, and names of seas and places. `PLAN.md` has the list, and what was found but not done.
+
+Decided on 28 December 2026: **no paid Apple account.** The owner uses the app only on their own Mac. So do not add signing, and do not ask again unless they want to give the app to other people. The Mac refuses each new version until "Open Anyway" is pressed in System Settings. Nobody has tried those clicks yet: the test takes the "downloaded" mark off with a command instead.
 
 When a gate is passed, a decision is made or a stage ends, update this section and the table below in the same change.
 
@@ -20,7 +23,7 @@ When a gate is passed, a decision is made or a stage ends, update this section a
 - **The app is in `app/`,** on top of `engine/`. See "The app" below. `prototype/` is kept untouched, as a reference. Do not fix things in it.
 - To run it: `cd app && npm ci && npx install-electron && npm start`
 - To test it: `npm test`. The suites run side by side, and in a pretend screen where there is none.
-- To get the finished Mac app: GitHub builds and tests it on real Apple Silicon Macs after every push (Actions, "Mac app"), and keeps `Meridian.dmg` for 30 days. If a job is cancelled after 15 minutes without a single step, GitHub had no free Mac: that says nothing about the app, so run it again. Stage 3 has passed on macOS 26, and has not had a turn on macOS 15.
+- To get the finished Mac app: GitHub builds and tests it on real Apple Silicon Macs after every push (Actions, "Mac app"), and keeps `Meridian.dmg` for 30 days. If a job is cancelled after 15 minutes without a single step, GitHub had no free Mac: that says nothing about the app, so run it again. The version of 28 December 2026 (0.4.0) has passed on macOS 15. Stage 3 before it passed on macOS 26.
 - After changing the engine, the data or the exporter, run `python3 tools/check_geo.py`, export at least one clip that zooms and one that pans, run `tools/check_clip.py` on both (`python3 tools/check_clip.py clips/1-egypt.json out/1-egypt-1080p24.mp4`), and look at frames at full size. If you touched marks or the camera, also export one with `--clear` and run `tools/check_see_through.py whole.mp4 clear.mov`.
 - To see a test clip without the app: `python3 tools/export.py --serve`, then http://127.0.0.1:8140/engine/?clip=1-egypt
 
@@ -44,7 +47,7 @@ When easy and powerful conflict, easy wins.
 | `engine/engine.js` | The real map drawing engine, from stage 1. No dependencies |
 | `engine/data/` | Finished map data the engine reads. Built by `tools/`, so do not edit by hand |
 | `engine/fonts/` | Montserrat and Barlow, packaged |
-| `clips/*.json` | The five test clips, and one clip in each look (`look-*.json`), in the format under "How a map is stored" |
+| `clips/*.json` | Six test clips, and one clip in each look (`look-*.json`), in the format under "How a map is stored". `6-hormuz.json` has typed times, a fade and names of seas |
 | `tools/export.py` | Clip to PNG frames to MP4. Also live preview and stills |
 | `tools/check_clip.py`, `tools/check_see_through.py`, `tools/check_geo.py` | Checks for finished videos and for map data |
 | `tools/fetch_data.py`, `build_geo.py`, `build_relief.py` | Rebuild `engine/data/` from the originals |
@@ -87,6 +90,7 @@ All of this is real in the app, except the name.
 Do not reopen these without asking the owner.
 
 - **A clip is a row of shots.** There is no timeline, no keyframes, no easing curves and no layers panel.
+- **Each thing may have one typed time,** "Appears at 5.5 seconds", to match a voiceover. The owner agreed to this on 28 December 2026. It is one number, not the start of a timeline: do not add an end time, a duration or a second one.
 - **Five visible tools:** Move, Highlight, Route, Marker, Label. Clicking the map with Move opens a short menu offering the same things.
 - **Moving the map never changes the clip by itself.** The app offers "Pan to here" (or "Zoom in to here"), "Change this shot" and "Go back".
 - **The camera is never completely still.** It drifts gently, and tilts when close in. There are no sliders for this, only "Flat and still" on each shot.
@@ -101,10 +105,14 @@ Out of scope for this version: Windows, mobile, a web version, accounts, vertica
 ## How a map is stored
 
 ```js
-{ name, look: 'field' | 'night' | 'news' | 'clean', shots: [ {
+{ name, look: 'field' | 'night' | 'news' | 'clean',
+  borders: { crimea: 'UKR' },              // choices about disputed land. Anything left out is drawn as whoever holds it
+  shots: [ {
     id, name, secs, still,                 // still = "Flat and still"
+    set: 'shot' | 'total',                 // somebody typed this length, on the card or as a total: do not change it by itself
     cam: { lon, lat, deg },                // deg = how many degrees of longitude fit across the frame
-    names: [countryKey],                   // faint background country names
+    names: 'auto' | [countryKey],          // faint background country names: wherever there is room, or a list. [] is none
+    seas: true,                            // names on the water
     marks: [
       { id, kind: 'hl',    keys: [countryKey], color },
       { id, kind: 'line',  pts: [[lon, lat]], names: [stopName or ''], rider, follow, dash, straight, color },
@@ -118,11 +126,12 @@ Every mark also has:
 
 - `name`: the line shown under the shot.
 - `when`: `'moving'` or `'after'`.
-- `until`: the number of the shot that removes it. Missing means it stays to the end.
+- `until`: the number of the shot that removes it. Missing means it stays to the end. When shots are added, moved or deleted, `followShots` in `ui/maps.js` keeps it on the same shot.
+- `at`: a typed time, in seconds **from the start of its shot**. The screen shows seconds of the clip. It wins over `when`. A route the camera follows ignores it.
 
 If `color` is missing, the look's default colour is used. `img` is the user's own picture: a 512 x 512 copy, written into the map file itself.
 
-On disk each map is `Maps/<id>.json`: the fields above, plus `format: 1`, `id`, `changed` (a date) and, for the four samples, `example: true`. If you change the format, raise the number and keep reading the old one.
+On disk each map is `Maps/<id>.json`: the fields above, plus `format: 2`, `id`, `changed` (a date) and, for the four samples, `example: true`. If you change the format, raise the number and keep reading the old one. Format 1 had no `borders`, `set`, `seas`, `at` or `'auto'`, and is read as it is.
 
 ## The app
 
@@ -135,14 +144,18 @@ Electron, with React for the screens. Plain files, no framework beyond that.
 | `main/video.js`, `video/draw.js` | Make video |
 | `ui/App.jsx` | The list of maps, and when to save |
 | `ui/Editor.jsx` | Everything that happens to an open map. `Bar`, `Stage`, `Panel` and `Shots` only draw the pieces |
-| `ui/places.js` | Search, city dots and snapping |
-| `ui/maps.js` | Names, the four samples, the shortest a shot can be, and what "Change place" does |
+| `ui/places.js` | Search (countries, states, cities, and "nature": seas, straits, deserts, mountains, rivers, regions), city dots and snapping |
+| `ui/Borders.jsx` | What the app says about disputed land, and where the maker chooses |
+| `ui/maps.js` | Names, the four samples, all the sums about time (`shortest`, `share`, `relength`), and what "Change place" does |
 | `ui/MakeVideo.jsx`, `ui/ChangePlace.jsx` | The Make video sheet, and the Change place box |
 | `test/` | The suites. `MERIDIAN_APP` tests a packaged app, `MERIDIAN_WINDOW=1080x672` a small window, `MERIDIAN_PICTURES` keeps pictures of the screens |
 | `tools/package.mjs` | Makes `Meridian.app` and the disk image, with `How to open Meridian.txt` in it |
 | `tools/pictures.py` | Redraws the look buttons and the icon. Run it if the looks change |
 
 - **Maps are in `~/Library/Application Support/Meridian/Maps`,** one file each, with the version before the last change beside it. A save happens a sixth of a second after a change, is written under another name and then swapped in. Quitting waits for it. A save that fails, as on a full disk, is told and tried again every 4 seconds; quitting asks first.
+- **A length somebody typed is never changed by the app,** unless what is in the shot cannot be shown at all. A new total takes the time from shots nobody set, and never from before the last typed time. If a shot gets longer or shorter, typed times in later shots stay at the same second of the clip.
+- **Disputed land:** the app warns beside a highlighted country, and again on the Make video sheet. The words are in `ui/Borders.jsx`. Keep them short, true and fair to both sides, and check them when the news changes. Crimea, Western Sahara, the Golan Heights, Somaliland and Abu Musa were checked against the news on 28 December 2026; the others were written from general knowledge.
+- **Playing starts only once React has drawn "playing".** Started any earlier, the first step saw the old state and Play hung for good. `test/times.mjs` tries it twelve times.
 - **Videos go to Movies.** The big button never writes over an old file: the next one is "Egypt 2.mp4". Only "Replace the old file" does, and the old one stays whole until the new one is finished. Which file belongs to which map is kept in `Videos.json`. A half-made video lives in `Unfinished videos` and is removed if anything goes wrong.
 - **The see-through video is ProRes 4444 in a MOV, with "straight" alpha:** colours are not mixed with black at the edges. The file cannot say so itself, so the app tells the user which Resolve setting to try if edges look wrong. The background names are left out of it.
 - **Resolve may go on showing the old picture after a file is replaced,** until it is opened again. Users report this; nobody has tried it here. The app says so after a replacement.
@@ -174,8 +187,10 @@ What the app does that the prototype did not. The owner has not commented on the
 - `frame(shots, seconds, look, options)` works out one moment: camera, visible marks, names. It depends only on its inputs, so the same time always gives the same picture. Keep it that way, because export relies on it.
 - `ready(canvas, frame)` resolves when the mountain pictures that moment needs have been read.
 - `render(canvas, frame)` draws that moment at whatever size the canvas is.
+- `use(borders)` puts disputed land together the way a map wants it. `frame` and `render` do it themselves. Before `fit`, `hit` or `outline` outside a map, call `use()`, or the last map's choice still counts. `disputes(countries, borders)` lists what can be chosen, `reach(piece)` says where it is.
+- `quiet(shots, n)` is the list of faint names in a shot, `nature` the names of seas and places, `fitBox` a camera for one of them.
 - `hit` also says which state or province is under a point, if you ask. Routes and markers may use longitudes past 180, so Tokyo to Los Angeles crosses the Pacific.
-- Options: `{ clear: true }` for a see-through background, `{ exact: true }` for export.
+- Options: `{ clear: true }` for a see-through background, `{ exact: true }` for export, `{ borders }` for the maker's choices. Leave `borders` out anywhere and that picture shows Crimea differently from the rest.
 - `plan`, `total` handle timing. `hit`, `project`, `back` convert between screen and map. `fit`, `fitPts` choose a camera. `chip` gives the graphics chip's context, to see whether it was lost.
 
 Things that will catch you out:
@@ -190,7 +205,10 @@ Things that will catch you out:
 - **Mark sizes scale from a 1280-pixel-wide frame.** Do not hard-code pixel sizes.
 - **A route is 128 short straight pieces between each two points** (`FINE`). With 16, corners showed when the camera came close to a long route. If you need to know which stretch a piece belongs to, work it out from the length of `trace`, not from the number.
 - **Hand-drawn circles and arrows change shape 12 times a second,** on purpose.
+- **Things fade out over half a second** (`FADE`) after the shot that removes them starts. While that lasts, `render` draws the frame twice, with and without them, and mixes the two. That is right for see-through too.
+- **Disputed land is cut out of its country in the data,** as pieces that share their borders with it. `settle` joins them to whoever gets them, so no line shows inside.
 - **Names stay put on the map.** Their place is worked out from the shot's resting camera, never from the moving one, and all names of a shot at once in a fixed order (`plot`). Otherwise two drawing windows could disagree, and names would flicker in the video.
+- **The name of a highlighted country stays where it was first written while it can be read there.** After a big zoom out, or when the camera leaves it behind, it fades and comes back in the best place of the new shot (`stands`).
 - **Names of highlighted countries look for room:** inside the country on one line, on two, or on its side; else beside it, rather over the sea than over a neighbour. They keep clear of routes, markers and words, also of those in later shots. The quiet background names are left out if there is no free spot.
 - **Countries a few pixels wide are lit up as a dot,** such as Vatican City.
 - **The darker edge of the frame lies under names and marks,** so that they stay easy to read, and look the same in the see-through video.
@@ -212,7 +230,8 @@ They are in the owner's `~/Downloads`. They were checked and are complete. Treat
 | `ne_10m_admin_0_countries.zip` | Countries | Public domain |
 | `ne_10m_admin_1_states_provinces.zip` | States and provinces | Public domain |
 | `ne_10m_populated_places.zip` | Cities | Public domain |
-| `10m_physical.zip` | Coast, islands, rivers, lakes | Public domain |
+| `10m_physical.zip` | Coast, islands, rivers, lakes, and the names of seas, deserts and mountains | Public domain |
+| `ne_10m_admin_0_disputed_areas.zip` | The disputed areas. Not in the owner's Downloads: `tools/fetch_data.py` gets it | Public domain |
 | `ETOPO_2022_v1_60s_N90W180_surface.tif` | World elevation, 21600 x 10800 | CC0 |
 | `ETOPO_2022_v1_15s_N60W135_surface.tif` | Sharper elevation, 45 to 60 N, 135 to 120 W | CC0 |
 | `gshhg-shp-2.3.7.zip` | Very detailed coast, for the close zoom test | LGPL. Check the terms before shipping it |
@@ -220,7 +239,7 @@ They are in the owner's `~/Downloads`. They were checked and are complete. Treat
 Notes:
 
 - The Natural Earth website's own download links were failing on 27 December 2026. `https://naciscdn.org/naturalearth/10m/...` worked, and so did Natural Earth's Amazon copy, which `tools/fetch_data.py` uses.
-- Natural Earth draws borders by who controls the land. Some are disputed. Tell the owner about any that affect their clip instead of choosing silently.
+- Natural Earth draws borders by who controls the land. Some are disputed. The app now says so and lets the maker choose for eleven of them. If you make a clip for the owner yourself, tell them about any it shows instead of choosing silently.
 - If you use OpenStreetMap for close zooms, its credit must appear in the video.
 
 ## Working with the owner

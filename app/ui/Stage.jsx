@@ -40,7 +40,7 @@ function Menu({ ed }) {
   if (hasPart) rows.push(['Change ' + part.name, hl, hasPart.color || C.looks[S.look].hl[0], change(hasPart)]);
   rows.push(['Start a route here', TOOLS.route[1], 'none', () => ed.startRoute(ll, city && city.name)]);
   rows.push(['Put a marker here', TOOLS.marker[1], 'none', () => { close(); ed.putIcon(ll, city && city.name); }]);
-  rows.push(['Write a label here', TOOLS.label[1], 'none', () => { close(); ed.putLabel(ll, (city && city.name) || h.name); }]);
+  rows.push(['Write a label here', TOOLS.label[1], 'none', () => { close(); ed.putLabel(ll, ed.wordsFor(ll, h, city && city.name)); }]);
   const to = part || (h.key && { key: h.key, name: h.name }); if (to) rows.push(['Zoom to ' + to.name, ZOOM, 'none', () => ed.visit({ kind: 'country', key: to.key, name: to.name })]);
   const tall = rows.length * 44 + 12, up = Math.max(0, Math.min(100, (y / 720 * 565 + tall + 8 - 555) / tall * 100)); /* slides up near the bottom edge */
   return (<div role="menu" aria-label="Add to the map" className="menu" style={{ left: x / 12.8 + '%', top: y / 7.2 + '%', transform: `translate(${x > 930 ? 'calc(-100% - 10px)' : '10px'}, -${Math.round(up)}%)` }}>

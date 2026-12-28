@@ -11,6 +11,6 @@ window.loaded = MapCore.load('data').then(() => q.has('export') || play());
 async function play() {
   const clip = await (await fetch('/clips/' + (q.get('clip') || '1-egypt') + '.json')).json(); await MapCore.fonts(clip.shots);
   const len = MapCore.total(clip.shots) + 2, t0 = performance.now();
-  (function next() { MapCore.render(cv, MapCore.frame(clip.shots, (performance.now() - t0) / 1000 % len, clip.look)); requestAnimationFrame(next); })();
+  (function next() { MapCore.render(cv, MapCore.frame(clip.shots, (performance.now() - t0) / 1000 % len, clip.look, { borders: clip.borders })); requestAnimationFrame(next); })();
 }
 </script></body></html>

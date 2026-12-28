@@ -12,7 +12,7 @@ python3 tools/build_relief.py    # mountains: about ten minutes, and 1 GB more o
 
 | What | Source | Licence |
 |---|---|---|
-| Countries, states, cities, rivers, lakes | Natural Earth 5.1.1, 1:10m | Public domain |
+| Countries, disputed areas, states, cities, rivers, lakes, and names of seas and regions | Natural Earth 5.1.1, 1:10m | Public domain |
 | Mountains, whole world | NOAA ETOPO 2022, 60 arc-seconds (about 1.8 km) | CC0 |
 | Mountains, sharp areas | NOAA ETOPO 2022, 15 arc-seconds (about 450 m) | CC0 |
 | Coast around Vancouver only | GSHHG 2.3.7, full resolution | LGPL 3 or later. Notice in `engine/data/GSHHG-LICENSE.txt` |
@@ -35,11 +35,37 @@ To sharpen another place, add its square and its neighbours to `SHARP` in `tools
 - **The Fraser River is carried on for its last 4 km,** to its mouth near Vancouver, by hand. Natural Earth's stops short of the detailed coast.
 - **The GSHHG coast is smoothed** by up to 35 m to remove stair-steps. To build without it, leave its zip out of `data/source/`.
 
+## Names of seas and places
+
+`engine/data/nature.json` has about 1,850 names: a spot to write each one, and a box to frame it. The shapes themselves are not kept. Most come from Natural Earth's
+seas, regions, rivers, lakes and mountain tops. Written by hand in `tools/build_geo.py`:
+
+- `BY_HAND`: what Natural Earth has no shape for, such as the Suez Canal, the Strait of Hormuz and the Middle East. Boxes of regions such as the Middle East are a matter of opinion.
+- `PUT`: better spots and boxes for very big places, such as Europe.
+- `MORE_SPOTS`: more places to write the name of a big sea, for frames that show only a part of it.
+- `SAY` and `ALSO`: corrected spellings, and other names people type. The map says "Persian Gulf", and "Arabian Gulf" finds it.
+
 ## Disputed borders
 
-Natural Earth shows who controls the land, not who should. Disputed borders are drawn dashed. Tell the owner about any that a clip shows, among them:
+Natural Earth shows who controls the land, not who should. So does the app, until the maker of a map chooses otherwise. Disputed borders are drawn dashed.
 
-- Crimea is drawn as part of Russia.
-- The Halaib Triangle is drawn as part of Egypt. Sudan claims it. Bir Tawil, beside it, belongs to neither.
-- Western Sahara: the larger part, which Morocco controls, is drawn as Morocco. Only the strip it does not control is shown as Western Sahara.
-- Somaliland, Northern Cyprus, Kosovo and Palestine are separate places. The Golan Heights are drawn as Israel, the Kurils as Russia, and Kashmir is split along the lines of control.
+These can be chosen in the app. They are cut out of the countries as pieces of their own (`AREAS` and `DISPUTES` in `tools/build_geo.py`):
+
+| Area | Without a choice | Can also be |
+|---|---|---|
+| Crimea | Russia | Ukraine |
+| Western Sahara | Split: most of it Morocco, a strip Western Sahara | All of it separate, or all of it Morocco |
+| Golan Heights | Israel | Syria |
+| Southern Kuril Islands | Russia | Japan |
+| Halaib Triangle | Egypt | Sudan |
+| Arunachal Pradesh | India | China |
+| Kashmir | Split along the lines of control | As India claims it, or as Pakistan claims it |
+| Kosovo | Separate | Serbia |
+| Northern Cyprus | Separate | Cyprus |
+| Somaliland | Separate | Somalia |
+| Taiwan | Separate | China |
+
+These cannot be chosen, and the app only mentions them: the parts of eastern Ukraine under Russian occupation (drawn as Ukraine), the West Bank and Gaza (drawn as Palestine, but with East Jerusalem as Israel),
+Abkhazia and South Ossetia (Georgia), Transnistria (Moldova), Essequibo (Guyana), Abu Musa and the Tunb islands (Iran) and the Falkland Islands (separate).
+
+Not mentioned anywhere in the app: Bir Tawil, which neither Egypt nor Sudan wants, islands and reefs in the South China Sea, and many smaller quarrels.

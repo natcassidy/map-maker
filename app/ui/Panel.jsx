@@ -1,7 +1,9 @@
 /* The right-hand side: whatever can be set for the thing that is picked, and nothing else. */
 import { Art, Cross, LABELS, Line, TOOLS } from './icons.jsx';
 import { PlaceInput } from './PlaceInput.jsx';
-import { STYLES } from './maps.js';
+import { clock, seconds, STYLES, timed } from './maps.js';
+import { Claims } from './Borders.jsx';
+import { useState } from 'react';
 
 const Pick = ({ on, className = '', children, ...o }) => <button type="button" aria-pressed={!!on} className={'pick ' + className} {...o}>{children}</button>;
 const Tick = ({ children, ...o }) => <label className="tick"><span>{children}</span><input type="checkbox" {...o} /></label>;
@@ -51,9 +53,22 @@ function Mark({ ed, m }) {
     {m.kind === 'icon' && <div className="sizes">{[['Small', .72], ['Medium', 1], ['Large', 1.45]].map(([n, z]) => <Pick key={n} on={(m.size || 1) === z} onClick={() => ed.tweak({ size: z })}>{n}</Pick>)}</div>}
     {m.kind === 'hl' && <div className="group"><span className="head">In this colour</span><div className="members">{m.keys.map((k) => <button type="button" key={k} aria-label={'Remove ' + ed.C.names[k]} onClick={() => ed.dropKey(k)}>{ed.C.names[k]}<Cross /></button>)}</div></div>}
     {m.kind === 'line' && <div><Tick checked={!!m.follow} onChange={(e) => ed.tweak({ follow: e.target.checked || undefined, when: e.target.checked ? 'moving' : 'after' })}>Camera follows it</Tick><Tick checked={!!m.dash} onChange={(e) => ed.tweak({ dash: e.target.checked || undefined })}>Dashed</Tick></div>}
-    {own > 0 && !m.follow && <div className="group"><span className="head">Appears</span><div className="pair">{[['moving', 'While the map is moving'], ['after', 'After it stops']].map(([v, n]) => <Pick key={v} on={m.when === v} onClick={() => ed.tweak({ when: v })}>{n}</Pick>)}</div></div>}
+    {!m.follow && <When ed={ed} m={m} own={own} />}
     {own < shots.length - 1 && <label className="field">Goes away<select value={m.until === undefined ? 'end' : String(m.until)} onChange={(e) => ed.tweak({ until: e.target.value === 'end' ? undefined : +e.target.value })}><option value="end">Never, it stays to the end</option>{shots.map((s, i) => (i > own ? <option key={s.id} value={i}>When {s.name} starts</option> : null))}</select></label>}
+    {m.kind === 'hl' && <Claims ed={ed} keys={m.keys} />}
   </>);
+}
+
+/* When something appears: the app picks a good moment, or the maker types one, such as where a word is said in the voiceover */
+function When({ ed, m, own }) {
+  const [text, setText] = useState(null), [told, setTold] = useState(null), shots = ed.state.shots, P = ed.C.plan(shots)[own], w = P && P.m[shots[own].marks.findIndex((x) => x.id === m.id)]; if (!w) return null;
+  const now = P.t0 + w[0], set = timed(m), shown = set ? clock(now) : now.toFixed(1), auto = (v) => { setTold(null); ed.tweak({ when: v, at: undefined }); };
+  const commit = () => { if (text === null) return; const v = seconds(text); setText(null); setTold(v >= 0 && clock(v) !== shown ? ed.setAt(v) : null); /* a time the app chose is rounded here, so leaving it alone changes nothing */ };
+  const keys = (e) => { if (e.key === 'Enter') commit(); else if (e.key === 'Escape') { e.stopPropagation(); setText(null); setTold(null); } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setText(null); setTold(ed.setAt(Math.round((now + (e.key === 'ArrowUp' ? .1 : -.1)) * 10) / 10, true)); } };
+  return (<div className="group"><span className="head">Appears</span>
+    {own > 0 && <div className="pair">{[['moving', 'While the map is moving'], ['after', 'After it stops']].map(([v, n]) => <Pick key={v} on={!set && m.when === v} onClick={() => auto(v)}>{n}</Pick>)}</div>}
+    <div className={'when' + (set ? ' set' : '')}><label htmlFor="at">At</label><input id="at" type="text" inputMode="decimal" data-map="" aria-label="Appears at, in seconds" value={text === null ? shown : text} onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={keys} /><span>seconds</span>{set && own === 0 && <button type="button" className="quiet" onClick={() => auto(m.when)}>Automatic</button>}</div>
+    {told ? <p role="status" className="note">{told}</p> : !set && <p className="note">Type a time to match your voiceover.</p>}</div>);
 }
 
 function Route({ ed, m }) {
@@ -71,7 +86,9 @@ function Route({ ed, m }) {
 function Shot({ ed }) {
   const S = ed.state, s = S.shots[S.sel], last = S.shots.length - 1;
   return (<>
-    <Tick checked={!!s.still} onChange={(e) => { const v = e.target.checked; ed.edit((x) => { x[S.sel].still = v || undefined; }); }}>Flat and still<small>Stops the gentle drift and tilt in this shot.</small></Tick>
+    <Tick checked={!!s.still} onChange={(e) => ed.shotSet({ still: e.target.checked || undefined })}>Flat and still<small>Stops the gentle drift and tilt.</small></Tick>
+    <Tick checked={!!(s.names && s.names.length)} onChange={(e) => ed.shotSet({ names: e.target.checked ? 'auto' : [] })}>Names of countries<small>Small, wherever there is room.</small></Tick>
+    <Tick checked={!!s.seas} onChange={(e) => ed.shotSet({ seas: e.target.checked || undefined })}>Names of seas</Tick>
     <div className="shotdo"><button type="button" className="quiet" disabled={S.sel === 0} onClick={() => ed.moveShot(-1)}>Move earlier</button><button type="button" className="quiet" disabled={S.sel === last} onClick={() => ed.moveShot(1)}>Move later</button><button type="button" className="quiet" disabled={!last} onClick={() => ed.removeShot()}>Delete shot</button></div>
     <div className="looks"><h3>Look of the whole map</h3><div>{['field', 'night', 'news', 'clean'].map((k) => <button type="button" key={k} aria-pressed={S.look === k} onClick={() => ed.setLook(k)}><img src={`/assets/look-${k}.jpg`} alt="" />{ed.C.looks[k].name}</button>)}</div></div>
   </>);

@@ -15,11 +15,11 @@ const TAGS = (fps) => ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-co
 /* The tilt is done by the graphics chip, which can go missing for a moment, for example when the computer wakes up. Then the picture comes out empty. A finished map has no see-through pixels, so that is easy to notice. */
 const whole = (px, clear) => { const g = window.MapCore.chip(); if (g && g.isContextLost()) return false; if (clear) return true; const n = px.length / 4; for (let i = 0; i < 64; i++) if (px[Math.floor((i + .5) / 64 * n) * 4 + 3] !== 255) return false; return true; };
 
-ipcRenderer.on('video:draw', attempt(async (e, { shots, look, clear, w, h, fps }) => {
+ipcRenderer.on('video:draw', attempt(async (e, { shots, look, borders, clear, w, h, fps }) => {
   gently(process.pid); const C = window.MapCore, port = e.ports[0]; await C.load('/engine/data'); if (shots.some((s) => s.marks.some((m) => (m.keys || []).some((k) => !C.places[k])))) await C.loadStates('/engine/data');
   await C.fonts(shots); const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const ctx = cv.getContext('2d');
   port.onmessage = attempt(async ({ data: i }) => {
-    const f = C.frame(shots, i / fps, look, { exact: true, clear }); await C.ready(cv, f); let px;
+    const f = C.frame(shots, i / fps, look, { exact: true, clear, borders }); await C.ready(cv, f); let px;
     for (let go = 1; ; go++) { if (!C.render(cv, f)) throw new Error('nothing drawn'); px = ctx.getImageData(0, 0, w, h).data; if (whole(px, clear)) break; if (go > 40) throw new Error('the picture stays empty'); await pause(250); }
     port.postMessage({ i, px: px.buffer }, [px.buffer]);
   });
