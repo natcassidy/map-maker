@@ -66,6 +66,6 @@ These can be chosen in the app. They are cut out of the countries as pieces of t
 | Taiwan | Separate | China |
 
 These cannot be chosen, and the app only mentions them: the parts of eastern Ukraine under Russian occupation (drawn as Ukraine), the West Bank and Gaza (drawn as Palestine, but with East Jerusalem as Israel),
-Abkhazia and South Ossetia (Georgia), Transnistria (Moldova), Essequibo (Guyana) and the Falkland Islands (separate).
+Abkhazia and South Ossetia (Georgia), Transnistria (Moldova), Essequibo (Guyana), Abu Musa and the Tunb islands (Iran) and the Falkland Islands (separate).
 
 Not mentioned anywhere in the app: Bir Tawil, which neither Egypt nor Sudan wants, islands and reefs in the South China Sea, and many smaller quarrels.

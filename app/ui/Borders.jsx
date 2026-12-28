@@ -23,6 +23,7 @@ const NOTES = [
   [['GEO'], [40, 42, 44.9, 43.6], 'Abkhazia and South Ossetia', 'They run themselves, with Russian support. The map shows them as Georgia.'],
   [['MDA'], [28.8, 46.6, 29.9, 48], 'Transnistria', 'It runs itself. The map shows it as Moldova.'],
   [['GUY', 'VEN'], [-61.4, 1.2, -57.5, 8.5], 'Essequibo', 'Venezuela claims it. The map shows it as Guyana, which runs it.'],
+  [['IRN', 'ARE'], [54.9, 25.8, 55.5, 26.4], 'Abu Musa and the Tunb islands', 'Iran holds these small islands. The United Arab Emirates claim them.'],
   [['ARG', 'FLK'], [-61.4, -52.5, -57.7, -51], 'Falkland Islands', 'The United Kingdom runs them. Argentina claims them.'],
 ];
 
