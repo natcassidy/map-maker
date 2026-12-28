@@ -133,29 +133,54 @@
     var ids = Object.keys(REL.tile); if (ids.length > 700) ids.sort(function (a, b) { return REL.tile[a].used - REL.tile[b].used; }).slice(0, 200).forEach(function (q) { delete REL.tile[q]; });
     return t;
   }
-  /* Only some places have the finest levels. They are used once the whole frame, and a little more, has them, and eased in, so no seam can show. */
-  function cover(k, cx, cy, w, h) {
-    var T = pane(w, h, k, cx, cy, 0), gap = 1e9; REL.dull.forEach(function (c) { T.turns.forEach(function (s) { gap = Math.min(gap, Math.hypot(Math.max(0, c[0] + s - T.x1, T.x0 - c[2] - s), Math.max(0, c[1] - T.y1, T.y0 - c[3]))); }); });
-    return soft(gap / (.06 * w / k));
+  /* Only some places have the finest levels. Round the edge of those places the sharp mountains melt into the soft ones over a few
+     degrees, so there is no seam on the map and no moment when a whole frame snaps from soft to sharp. */
+  var MELT = 2.5 * D, EDGE = {};
+  function melt(k, cx, cy, w, h) { /* how much of the sharp levels to show across the view: 1 all, 0 none, or a small see-through picture to stretch over it */
+    var T = pane(w, h, k, cx, cy, 0), near = [], n = 128, m = Math.round(n * h / w), i, j; if (REL.top <= REL.world) return 0;
+    REL.dull.forEach(function (c) { T.turns.forEach(function (s) { if (c[0] + s < T.x1 + MELT && c[2] + s > T.x0 - MELT && c[1] < T.y1 + MELT && c[3] > T.y0 - MELT) near.push([c[0] + s, c[1], c[2] + s, c[3]]); }); });
+    if (!near.length) return 1; if (!EDGE.c || EDGE.c.width !== n || EDGE.c.height !== m) { EDGE.c = document.createElement('canvas'); EDGE.c.width = n; EDGE.c.height = m; }
+    var ctx = EDGE.c.getContext('2d'), im = ctx.createImageData(n, m), most = 0;
+    for (j = 0; j < m; j++) for (i = 0; i < n; i++) {
+      var x = cx + ((i + .5) / n - .5) * w / k, y = cy + ((j + .5) / m - .5) * h / k, gap = MELT * MELT;
+      for (var q = 0; q < near.length && gap; q++) { var c = near[q], dx = Math.max(0, c[0] - x, x - c[2]), dy = Math.max(0, c[1] - y, y - c[3]); gap = Math.min(gap, dx * dx + dy * dy); }
+      var a = Math.round(255 * soft(Math.sqrt(gap) / MELT)); im.data[(j * n + i) * 4 + 3] = a; if (a > most) most = a;
+    }
+    ctx.putImageData(im, 0, 0); return most ? EDGE.c : 0;
   }
-  function levels(k, cx, cy, w, h) { var want = Math.max(0, Math.log(k * D / 3.75) / Math.LN2); if (want > REL.world) want = REL.world + (Math.min(want, REL.top) - REL.world) * cover(k, cx, cy, w, h); var lo = Math.floor(want); return [[lo, 1], [lo + 1, soft(want - lo)]].filter(function (l) { return l[1] > 0; }); }
+  function levels(k, cx, cy, w, h) { /* which levels to draw, over each other: { soft: [[level, strength]], sharp: the same, mask } */
+    var want = Math.min(REL.top, Math.max(0, Math.log(k * D / 3.75) / Math.LN2)), W = REL.world, mask = want > W ? melt(k, cx, cy, w, h) : 0;
+    function pair(v) { var lo = Math.floor(v); return [[lo, 1], [lo + 1, soft(v - lo)]].filter(function (l) { return l[1] > 0; }); }
+    if (!mask) return { soft: pair(Math.min(want, W)), sharp: [], mask: 0 };
+    if (want < W + 1) return { soft: [[W, 1]], sharp: [[W + 1, 1]], mask: mask, all: soft(want - W) };
+    return { soft: mask === 1 ? [] : [[W, 1]], sharp: pair(want), mask: mask, all: 1 };
+  }
   function tilesFor(z, T) { /* every picture that touches the view at this level; where a level has none, its parent stands in */
     var n = 3 * Math.pow(2, z), s = 2 * Math.PI / n, out = {}, x0 = Math.floor((T.x0 + Math.PI) / s), x1 = Math.floor((T.x1 + Math.PI) / s), y0 = Math.max(0, Math.floor((T.y0 + Math.PI) / s)), y1 = Math.min(n - 1, Math.floor((T.y1 + Math.PI) / s));
     if (REL.top < 0) return []; if (z > REL.top) return tilesFor(REL.top, T);
     for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var a = z, X = x, Y = y; for (;;) { var N = 3 * Math.pow(2, a), id = a + '/' + ((X % N + N) % N) + '/' + Y; if (REL.have[id]) { out[a + '/' + X + '/' + Y] = [a, X, Y, id]; break; } if (!a) break; a--; X = Math.floor(X / 2); Y = Math.floor(Y / 2); } }
     return Object.keys(out).map(function (q) { return out[q]; }).sort(function (a, b) { return a[0] - b[0]; });
   }
-  function need(k, cx, cy, w, h) { var T = pane(w, h, k, cx, cy, 2), o = []; levels(k, cx, cy, w, h).forEach(function (l) { o = o.concat(tilesFor(l[0], T)); }); return o; }
+  function need(k, cx, cy, w, h) { var T = pane(w, h, k, cx, cy, 2), o = [], L = levels(k, cx, cy, w, h); L.soft.concat(L.sharp).forEach(function (l) { o = o.concat(tilesFor(l[0], T)); }); return o; }
   var SH = {};
   function shading(k, cx, cy, w, h) { /* the shading for this view as one opaque grey layer, reused by the land and by highlights */
     var id = [k, cx, cy, w, h, REL.top].join(), full = true; if (SH.id === id) return SH.a;
-    ['a', 'b'].forEach(function (n) { if (!SH[n]) SH[n] = document.createElement('canvas'); if (SH[n].width !== w || SH[n].height !== h) { SH[n].width = w; SH[n].height = h; } });
-    var T = pane(w, h, k, cx, cy, 2), m = REL.size;
-    levels(k, cx, cy, w, h).forEach(function (l, i) {
-      var c = (i ? SH.b : SH.a).getContext('2d'); c.globalAlpha = 1; c.fillStyle = 'rgb(128,128,128)'; c.fillRect(0, 0, w, h); c.imageSmoothingQuality = 'high';
-      tilesFor(l[0], T).forEach(function (q) { var t = tile(q[3]); if (!t.c) { full = full && t.bad; return; } var s = 2 * Math.PI / (3 * Math.pow(2, q[0])) * k, g = s / m; c.drawImage(t.c, -Math.PI * k + q[1] * s + T.ox - g, -Math.PI * k + q[2] * s + T.oy - g, s + 2 * g, s + 2 * g); });
-      if (i) { var z = SH.a.getContext('2d'); z.globalAlpha = l[1]; z.drawImage(SH.b, 0, 0); z.globalAlpha = 1; }
-    });
+    ['a', 'b', 'c'].forEach(function (n) { if (!SH[n]) SH[n] = document.createElement('canvas'); if (SH[n].width !== w || SH[n].height !== h) { SH[n].width = w; SH[n].height = h; } });
+    var T = pane(w, h, k, cx, cy, 2), m = REL.size, L = levels(k, cx, cy, w, h);
+    function lay1(cv, z) {
+      var c = cv.getContext('2d'); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.fillStyle = 'rgb(128,128,128)'; c.fillRect(0, 0, w, h); c.imageSmoothingQuality = 'high';
+      tilesFor(z, T).forEach(function (q) { var t = tile(q[3]); if (!t.c) { full = full && t.bad; return; } var s = 2 * Math.PI / (3 * Math.pow(2, q[0])) * k, g = s / m; c.drawImage(t.c, -Math.PI * k + q[1] * s + T.ox - g, -Math.PI * k + q[2] * s + T.oy - g, s + 2 * g, s + 2 * g); });
+    }
+    function over(to, from, a) { var c = to.getContext('2d'); c.globalAlpha = a; c.drawImage(from, 0, 0); c.globalAlpha = 1; }
+    function stack(cv, l) { l.forEach(function (q, i) { if (!i) lay1(cv, q[0]); else { lay1(SH.c, q[0]); over(cv, SH.c, q[1]); } }); }
+    if (!L.soft.length) stack(SH.a, L.sharp);
+    else {
+      stack(SH.a, L.soft);
+      if (L.sharp.length) {
+        stack(SH.b, L.sharp); if (L.mask !== 1) { var x = SH.b.getContext('2d'); x.globalCompositeOperation = 'destination-in'; x.imageSmoothingQuality = 'medium'; x.drawImage(L.mask, 0, 0, w, h); x.globalCompositeOperation = 'source-over'; }
+        over(SH.a, SH.b, L.all);
+      }
+    }
     SH.id = full ? id : null; return SH.a;
   }
   function shade(ctx, k, cx, cy, w, h, K) { var far = Math.log(k * D / 3.75) / Math.LN2 - REL.top, a = K.relief * clamp((3.6 - far) / 2.2); if (REL.top < 0 || !a) return; /* fades out once stretched past what the data holds */ var l = shading(k, cx, cy, w, h); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a; ctx.globalCompositeOperation = 'hard-light'; ctx.drawImage(l, 0, 0); ctx.restore(); }

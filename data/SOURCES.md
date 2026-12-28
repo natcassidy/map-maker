@@ -20,7 +20,7 @@ python3 tools/build_relief.py    # mountains: about ten minutes, and 1 GB more o
 
 **Sharp areas** run from 30 W to 60 E and 15 N to 60 N (plus the Horn of Africa and southern Red Sea), and across western North America from
 150 W to 105 W and 30 N to 60 N, with a few gaps. They are the places the test clips zoom into. Everywhere else has mountains four times coarser,
-which look soft once the frame is under about 20 degrees wide. The engine only uses sharp mountains when they fill the whole frame, so no edge shows.
+which look soft once the frame is under about 20 degrees wide. Round the edge of the sharp areas the two melt together over 2.5 degrees, so no line shows.
 To sharpen another place, add its square and its neighbours to `SHARP` in `tools/fetch_data.py`, then rebuild the mountains.
 
 ## What was changed

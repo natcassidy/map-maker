@@ -128,7 +128,8 @@ Things that will catch you out:
 - **Two detail levels.** The coarse outline is used only where it is within a third of a pixel of the fine one, so the switch cannot be seen. Do not go back to switching at a fixed width.
 - **Shapes are turned into pixels in JavaScript, every frame.** Letting the canvas scale map units loses precision close up, and lines shiver.
 - **The projection is Web Mercator.** The tilt is a small WebGL step that looks up every pixel. The old way, in rows, is only a fallback and shows faint lines.
-- **Mountains are blended between two levels at all times,** so they never pop. Sharp ones exist only for some places: see `data/SOURCES.md`.
+- **Mountains are blended between two levels at all times,** so they never pop. Sharp ones exist only for some places (see `data/SOURCES.md`), and melt into the soft ones over 2.5 degrees round the edge. Do not switch a whole frame from soft to sharp: in a fast zoom that snaps.
+- **Check the 4K file too, not only 1080p.** 4K uses sharper mountains, so it can fail where 1080p passes. That has happened.
 - **Chromium moves perfectly level or upright lines in hops of about a fifth of a pixel.** Slow drifts show this on straight desert borders if you measure it, not if you look. Drawing at double size and shrinking would cure it.
 - **Mark sizes scale from a 1280-pixel-wide frame.** Do not hard-code pixel sizes.
 - **Hand-drawn circles and arrows change shape 12 times a second,** on purpose.
