@@ -84,7 +84,7 @@ Read `AGENTS.md` first. Finish one stage, stop at its gate, and let the owner de
 | 3.4 | Built and tested: the picture is still there after the original is deleted |
 | 3.5 | Built. **Waits for the owner to approve `clips/look-*.json`** |
 | 3.6 | Built and tested: full disk, cancel, sleep, a lost graphics chip, the longest clip in 4K |
-| 3.7 | It opens from the disk image on a clean Mac, after "Open Anyway". **A plain double-click needs a paid Apple account: the owner decides** |
+| 3.7 | On GitHub's Macs it installs from the disk image, the Mac refuses it as expected, and it opens once the "downloaded" mark is taken off with a command. **Nobody has clicked "Open Anyway" yet, on any Mac. A plain double-click needs a paid Apple account: the owner decides** |
 | 3.8 | **To do, with real people.** The sheet is below |
 
 ### Watching someone use it (task 3.8)

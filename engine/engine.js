@@ -403,16 +403,17 @@
   }
 
   /* ---- lines: smooth curve through points ---- */
+  var FINE = 128; /* pieces between two points. With 16, a long route seen from close by had corners, and the camera that follows it turned at each one */
   function curve(m) {
     var ps = m.pts, straight = m.straight;
     if (ps.__c) return ps.__c;
     var p = ps.map(function (q) { return [mx(q[0]), my(q[1])]; }), o = [], L = [0], i, n = p.length;
     if (n === 2) { var dx = p[1][0] - p[0][0], dy = p[1][1] - p[0][1], b = straight ? 0 : .14; p = [p[0], [(p[0][0] + p[1][0]) / 2 + dy * b * (dx > 0 ? 1 : -1), (p[0][1] + p[1][1]) / 2 - Math.abs(dx) * b], p[1]]; n = 3; }
-    for (i = 0; i < n - 1; i++) { var a = p[Math.max(0, i - 1)], q = p[i], c = p[i + 1], d = p[Math.min(n - 1, i + 2)]; for (var k = 0; k < 16; k++) { var t = k / 16, u = t * t, v = u * t; o.push([0, 1].map(function (j) { return .5 * (2 * q[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * q[j] + 4 * c[j] - d[j]) * u + (3 * q[j] - a[j] - 3 * c[j] + d[j]) * v); })); } }
+    for (i = 0; i < n - 1; i++) { var a = p[Math.max(0, i - 1)], q = p[i], c = p[i + 1], d = p[Math.min(n - 1, i + 2)]; for (var k = 0; k < FINE; k++) { var t = k / FINE, u = t * t, v = u * t; o.push([0, 1].map(function (j) { return .5 * (2 * q[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * q[j] + 4 * c[j] - d[j]) * u + (3 * q[j] - a[j] - 3 * c[j] + d[j]) * v); })); } }
     o.push(p[n - 1]); for (i = 1; i < o.length; i++) L.push(L[i - 1] + Math.hypot(o[i][0] - o[i - 1][0], o[i][1] - o[i - 1][1]));
     var r = { p: o, L: L, len: L[L.length - 1] }; Object.defineProperty(ps, '__c', { value: r, enumerable: false }); return r;
   }
-  function along(C, f) { var T = clamp(f) * C.len, i = 1; while (i < C.L.length - 1 && C.L[i] < T) i++; var g = (T - C.L[i - 1]) / (C.L[i] - C.L[i - 1] || 1), a = C.p[i - 1], b = C.p[i]; return { x: lerp(a[0], b[0], g), y: lerp(a[1], b[1], g), i: i }; }
+  function along(C, f) { var T = clamp(f) * C.len, i = 1, z = C.L.length - 1; while (i < z) { var h = (i + z) >> 1; if (C.L[h] < T) i = h + 1; else z = h; } var g = (T - C.L[i - 1]) / (C.L[i] - C.L[i - 1] || 1), a = C.p[i - 1], b = C.p[i]; return { x: lerp(a[0], b[0], g), y: lerp(a[1], b[1], g), i: i }; }
   /* ---- tilt: lay the flat picture back ---- */
   /* Every pixel looks up its own spot on the flat picture, with a sharp filter. The prototype drew the picture in rows, which showed as faint lines. */
   var GL = null;

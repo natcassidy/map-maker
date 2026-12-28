@@ -174,7 +174,7 @@ export class Editor extends Component {
   spot(p) { const c = near(this.cam, p); return c ? { ll: [c.lon, c.lat], name: c.name } : { ll: this.back(p), name: '' }; } /* a city if one is under the pointer, else that exact place */
   hitLine(m, p, r) {
     const T = this.C.trace(FRAME, this.cam, m); let b = null, bd = r;
-    for (let j = 1; j < T.length; j++) { const a = T[j - 1], c = T[j], dx = c[0] - a[0], dy = c[1] - a[1], t = within(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), x = a[0] + dx * t, y = a[1] + dy * t, d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; b = { seg: m.pts.length === 2 ? 0 : Math.floor((j - 1) / 16), x, y }; } }
+    for (let j = 1; j < T.length; j++) { const a = T[j - 1], c = T[j], dx = c[0] - a[0], dy = c[1] - a[1], t = within(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), x = a[0] + dx * t, y = a[1] + dy * t, d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; b = { seg: m.pts.length === 2 ? 0 : Math.floor((j - 1) * (m.pts.length - 1) / (T.length - 1)), x, y }; } }
     return b;
   }
   points(m) { const T = this.C.trace(FRAME, this.cam, m), z = m.pts.length - 1; return m.pts.map((_, i) => T[Math.round(i * (T.length - 1) / z)]); } /* where a route's own points are on screen */

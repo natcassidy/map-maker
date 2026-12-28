@@ -35,7 +35,7 @@ jobs:
         with: { name: 'Meridian for Mac (${{ matrix.os }})', path: app/release/Meridian.dmg, retention-days: 30, if-no-files-found: error }
       - name: Open it the way a new owner would
         # From the disk image into Applications, marked as downloaded. Not registered with Apple, so the Mac is expected to refuse once.
-        # Taking the mark off is what "Open Anyway" in System Settings does.
+        # Nobody can click "Open Anyway" in System Settings here, so the mark is taken off by command instead. The clicks themselves are not tested.
         env: { MERIDIAN_HOME: '${{ runner.temp }}/new-owner' }
         run: |
           at=$(mktemp -d); hdiutil attach release/Meridian.dmg -mountpoint "$at" -nobrowse -quiet; ls "$at"; ditto "$at/Meridian.app" /Applications/Meridian.app; hdiutil detach "$at" -quiet

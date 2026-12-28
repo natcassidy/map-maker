@@ -10,7 +10,7 @@ Read this file, then `PLAN.md`. Do only the stage you were given, and stop at it
 
 - The owner looks at one clip in each look (`clips/look-*.json`) and says yes or no.
 - The owner puts a whole map and a see-through video in DaVinci Resolve. Nobody has recorded doing that, for any video from this project.
-- The owner decides about a paid Apple account (about 99 US dollars a year). Without it the app opens, but only after "Open Anyway" in System Settings, once for each new version. Do not add signing before they say yes.
+- The owner decides about a paid Apple account (about 99 US dollars a year). Without it a Mac refuses the app until the user presses "Open Anyway" in System Settings, once for each new version. Nobody has tried those clicks yet: the test takes the "downloaded" mark off with a command instead. Do not add signing before they say yes.
 - Two or three YouTubers try it. `PLAN.md` has a sheet for watching them. Their problems come first after that.
 
 When a gate is passed, a decision is made or a stage ends, update this section and the table below in the same change.
@@ -188,6 +188,7 @@ Things that will catch you out:
 - **Check the 4K file too, not only 1080p.** 4K uses sharper mountains, so it can fail where 1080p passes. That has happened.
 - **Chromium moves perfectly level or upright lines in hops of about a fifth of a pixel.** Slow drifts show this on straight desert borders if you measure it, not if you look. Drawing at double size and shrinking would cure it.
 - **Mark sizes scale from a 1280-pixel-wide frame.** Do not hard-code pixel sizes.
+- **A route is 128 short straight pieces between each two points** (`FINE`). With 16, corners showed when the camera came close to a long route. If you need to know which stretch a piece belongs to, work it out from the length of `trace`, not from the number.
 - **Hand-drawn circles and arrows change shape 12 times a second,** on purpose.
 - **Names stay put on the map.** Their place is worked out from the shot's resting camera, never from the moving one, and all names of a shot at once in a fixed order (`plot`). Otherwise two drawing windows could disagree, and names would flicker in the video.
 - **Names of highlighted countries look for room:** inside the country on one line, on two, or on its side; else beside it, rather over the sea than over a neighbour. They keep clear of routes, markers and words, also of those in later shots. The quiet background names are left out if there is no free spot.
