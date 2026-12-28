@@ -2,6 +2,7 @@
 
   python3 tools/export.py clips/1-egypt.json                       1080p, 24 frames a second, to out/1-egypt-1080p24.mp4
   python3 tools/export.py clips/1-egypt.json --size 4k --fps 25
+  python3 tools/export.py clips/1-egypt.json --clear               everything except the map, see-through, to out/1-egypt-1080p24.mov
   python3 tools/export.py clips/1-egypt.json --stills 0,3.5        just these moments, as PNG pictures
   python3 tools/export.py --serve                                  watch clips live at http://127.0.0.1:8140/engine/?clip=1-egypt
 
@@ -80,12 +81,16 @@ def ffmpeg():
     except ImportError: raise SystemExit("ffmpeg is missing. On a Mac: brew install ffmpeg, or pip install imageio-ffmpeg")
 
 
-def join(folder, fps, out, crf=15):
-    """H.264, 8 bit 4:2:0, tagged Rec.709: the plainest kind of MP4, which every editor reads."""
-    part = out + ".part.mp4"
-    subprocess.run([ffmpeg(), "-v", "error", "-y", "-framerate", str(fps), "-i", os.path.join(folder, "%05d.png"), "-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p",
-                    "-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-profile:v", "high", "-g", str(fps), "-bf", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
-                    "-video_track_timescale", str(fps * 1000), "-movflags", "+faststart", part], check=True)
+MP4 = lambda fps: ["-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", "15", "-profile:v", "high", "-g", str(fps), "-bf", "2", "-movflags", "+faststart"]
+MOV = ["-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuva444p10le", "-c:v", "prores_ks", "-profile:v", "4444", "-vendor", "apl0", "-alpha_bits", "16"]
+
+
+def join(folder, fps, out, clear=False):
+    """The map: H.264, 8 bit 4:2:0, tagged Rec.709, the plainest kind of MP4, which every editor reads.
+    See-through: ProRes 4444, with "straight" alpha: colours are not mixed with black at the edges. Same settings as app/video/draw.js."""
+    part = out + (".part.mov" if clear else ".part.mp4")
+    subprocess.run([ffmpeg(), "-v", "error", "-y", "-framerate", str(fps), "-i", os.path.join(folder, "%05d.png"), *(MOV if clear else MP4(fps)),
+                    "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-video_track_timescale", str(fps * 1000), part], check=True)
     os.replace(part, out)
 
 
@@ -93,7 +98,7 @@ def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("clip", nargs="?"); a.add_argument("--size", choices=SIZES, default="1080p"); a.add_argument("--fps", type=int, choices=[24, 25, 30], default=24)
     a.add_argument("-o", "--out"); a.add_argument("--stills", help="moments in seconds, with commas between"); a.add_argument("--from", dest="start", type=float, default=0); a.add_argument("--to", type=float)
-    a.add_argument("--clear", action="store_true", help="see-through background (pictures only for now)"); a.add_argument("--keep-frames", action="store_true"); a.add_argument("--workers", type=int); a.add_argument("--serve", action="store_true")
+    a.add_argument("--clear", action="store_true", help="everything except the map, on a see-through background"); a.add_argument("--keep-frames", action="store_true"); a.add_argument("--workers", type=int); a.add_argument("--serve", action="store_true")
     o = a.parse_args()
     if o.serve: s = serve(8140); print("Watch a clip: http://127.0.0.1:8140/engine/?clip=1-egypt  (Ctrl+C to stop)"); threading.Event().wait()
     if not o.clip: a.error("which clip?")
@@ -105,8 +110,8 @@ def main():
             for i, t in enumerate(ts): f = os.path.join(outdir, f"{name}-{o.size}-{t:05.2f}s.png"); os.replace(os.path.join(tmp, f"{i:05d}.png"), f); print(f)
         return
     length = sum(s["secs"] for s in clip["shots"]) + SPARE; first, last = round(o.start * o.fps), round((min(o.to, length) if o.to else length) * o.fps)
-    out = o.out or os.path.join(outdir, f"{name}-{o.size}{o.fps}.mp4"); frames = out + ".frames"; shutil.rmtree(frames, ignore_errors=True); os.makedirs(frames)
-    took = draw(clip, size, [(i - first, i / o.fps) for i in range(first, last)], frames, False, o.workers); join(frames, o.fps, out)
+    out = o.out or os.path.join(outdir, f"{name}-{o.size}{o.fps}.{'mov' if o.clear else 'mp4'}"); frames = out + ".frames"; shutil.rmtree(frames, ignore_errors=True); os.makedirs(frames)
+    took = draw(clip, size, [(i - first, i / o.fps) for i in range(first, last)], frames, o.clear, o.workers); join(frames, o.fps, out, o.clear)
     if not o.keep_frames: shutil.rmtree(frames)
     print(f"{out}: {last - first} frames, {(last - first) / o.fps:.2f} seconds, {os.path.getsize(out) / 1e6:.1f} MB, drawn in {took:.0f} s")
 

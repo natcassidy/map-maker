@@ -29,7 +29,7 @@ fs.rmSync(extra, { recursive: true, force: true });
 if (mac && process.platform === 'darwin') {
   const it = path.join(dir, 'Meridian.app'), image = path.join(OUT, 'Meridian.dmg');
   run('codesign', '--force', '--sign', '-', path.join(it, 'Contents', 'Resources', 'ffmpeg')); run('codesign', '--force', '--deep', '--sign', '-', it); run('codesign', '--verify', '--deep', '--strict', it);
-  const stage = fs.mkdtempSync(path.join(OUT, 'image-')); run('ditto', it, path.join(stage, 'Meridian.app')); fs.symlinkSync('/Applications', path.join(stage, 'Applications'));
+  const stage = fs.mkdtempSync(path.join(OUT, 'image-')); run('ditto', it, path.join(stage, 'Meridian.app')); fs.symlinkSync('/Applications', path.join(stage, 'Applications')); fs.copyFileSync(path.join(APP, 'tools', 'How to open Meridian.txt'), path.join(stage, 'How to open Meridian.txt'));
   run('hdiutil', 'create', '-volname', 'Meridian', '-srcfolder', stage, '-ov', '-format', 'ULFO', image); fs.rmSync(stage, { recursive: true, force: true }); console.log('Disk image: ' + image);
 }
 console.log('App: ' + dir);

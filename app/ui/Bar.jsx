@@ -14,7 +14,7 @@ export function Bar({ ed, job }) {
     <div className="side right">
       <button type="button" className="quiet" onClick={() => ed.step(true)} disabled={!S.past.length}>Undo</button>
       <button type="button" className="quiet" onClick={() => ed.step(false)} disabled={!S.future.length}>Redo</button>
-      <button type="button" className="main" aria-expanded={S.video} onClick={() => { ed.clean(); if (S.playing) ed.stop(); ed.setState({ video: !S.video, menu: null }); }}>{making ? 'Making video, ' + Math.floor(job.done * 100) + '%' : 'Make video'}</button>
+      <button type="button" className="main" aria-expanded={S.video} onClick={() => { ed.clean(); if (S.playing) ed.stop(); ed.setState({ video: !S.video, menu: null, free: null, draft: null, tool: 'move' }); }}>{making ? 'Making video, ' + Math.floor(job.done * 100) + '%' : 'Make video'}</button>
     </div>
     {S.video && <MakeVideo ed={ed} job={job} />}
   </header>);

@@ -1,5 +1,5 @@
 /* What a map is made of, the three sentences on the first screen, and the examples. The format is written down in AGENTS.md. */
-import { country, nearLon } from './places.js';
+import { cityAt, country, nearLon } from './places.js';
 const C = () => window.MapCore;
 
 let last = 0;
@@ -59,4 +59,57 @@ export const EXAMPLES = () => [
 export function whenWords(iso, now = new Date()) {
   const d = new Date(iso); if (isNaN(d)) return ''; const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), ago = Math.round((day(now) - day(d)) / 864e5);
   if (now - d < 12e4 && now >= d) return 'Just now'; if (ago <= 0) return 'Today'; if (ago === 1) return 'Yesterday'; return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
+}
+
+/* ---- Change place ---- */
+/* the countries, states and cities a map is about, in the order someone would name them */
+export function placesIn(map) {
+  const out = [], add = (p) => { if (!out.some((q) => q.id === p.id)) out.push(p); }, all = map.shots.flatMap((s) => s.marks);
+  all.forEach((m) => { if (m.kind === 'hl') m.keys.forEach((key) => { if (C().places[key]) add({ id: key, kind: 'land', key, name: C().names[key] }); }); });
+  const town = (name, q) => { if (name && cityAt(name, q)) add({ id: 'city:' + name, kind: 'city', name, lon: q[0], lat: q[1] }); };
+  all.forEach((m) => { if (m.kind === 'line') m.pts.forEach((q, i) => town((m.names || [])[i], q)); }); all.forEach((m) => { if (m.kind === 'point' || m.kind === 'icon') town(m.text, [m.lon, m.lat]); }); return out;
+}
+
+const D = Math.PI / 180, up = (lat) => Math.log(Math.tan(Math.PI / 4 + lat * D / 2)) / D, down = (y) => (2 * Math.atan(Math.exp(y * D)) - Math.PI / 2) / D, limit = (v, a, b) => Math.max(a, Math.min(b, v)); /* up and down: degrees of latitude to flat map units, and back */
+
+/* `from`: one of placesIn(map). `to`: a place from places.js. The new map has the same shots, moves, lengths and colours.
+   Answers { map, came }: came lists words that were moved along with the picture and are probably wrong now. */
+export function swap(map, from, to) {
+  const land = from.kind === 'land', here = (q) => cityAt(from.name, q), about = (m) => (m.kind === 'hl' ? land && m.keys.includes(from.key) : !land && (m.kind === 'line' ? m.pts.some((q, i) => m.names && m.names[i] === from.name && here(q)) : m.text === from.name && here([m.lon, m.lat])));
+  const word = new RegExp('(?<![\\p{L}\\p{N}])' + from.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'gu'), said = (t) => (t ? String(t).replace(word, () => to.name) : t), came = [];
+
+  const change = (m) => {
+    if (!about(m)) return m;
+    if (m.kind === 'hl') { const keys = [...new Set(m.keys.map((k) => (k === from.key ? to.key : k)))]; return { ...m, keys, name: hlName(keys) }; }
+    if (m.kind !== 'line') return { ...m, lon: nearLon(to.lon, m.lon), lat: to.lat, text: to.name, name: said(m.name) };
+    const names = m.pts.map((_, i) => (m.names || [])[i] || ''), z = m.pts.length - 1, fixed = (i) => i === 0 || i === z || !!names[i]; let pts = m.pts.map((q) => [q[0], up(q[1])]);
+    m.pts.forEach((q, i) => {
+      if (names[i] !== from.name || !here(q)) return; const old = pts[i], now = [nearLon(to.lon, pts[i ? i - 1 : 1][0]), up(to.lat)], was = pts.slice(); pts[i] = now; names[i] = to.name;
+      [-1, 1].forEach((step) => { /* the bends up to the next named stop turn and stretch with it */
+        let j = i + step; while (j > 0 && j < z && !fixed(j)) j += step; if (j < 0 || j > z) return; const p = was[j], a = [old[0] - p[0], old[1] - p[1]], b = [now[0] - p[0], now[1] - p[1]], n = a[0] * a[0] + a[1] * a[1]; if (!n) return; const c = (b[0] * a[0] + b[1] * a[1]) / n, s = (b[1] * a[0] - b[0] * a[1]) / n;
+        for (let q2 = i + step; q2 !== j; q2 += step) { const v = [was[q2][0] - p[0], was[q2][1] - p[1]]; pts[q2] = [p[0] + v[0] * c - v[1] * s, limit(p[1] + v[0] * s + v[1] * c, -170, 170)]; }
+      });
+    });
+    const x = { ...m, pts: pts.map((q) => [q[0], down(q[1])]), names }; return { ...x, name: routeName(x) };
+  };
+
+  /* what a shot is framed on: { x, y, wide } in degrees. wide is 0 for a single spot */
+  const framing = (marks) => {
+    const b = [1e9, 1e9, -1e9, -1e9], put = (x, y) => { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); };
+    marks.forEach((m) => { if (m.kind === 'hl') m.keys.forEach((k) => { const p = C().places[k]; if (p) { put(p.box[0] / D, -p.box[1] / D); put(p.box[2] / D, -p.box[3] / D); } }); else if (m.kind === 'line') m.pts.forEach((q) => put(q[0], up(q[1]))); else put(m.lon, up(m.lat)); });
+    const w = b[2] - b[0], h = b[3] - b[1]; const all = marks.length && marks.every((m) => m.kind === 'hl'); return { x: (b[0] + b[2]) / 2, y: all ? up(C().fit(marks.flatMap((m) => m.keys)).lat) : (b[1] + b[3]) / 2, most: all ? C().widest(w) : 150, wide: w + h ? C().wide(w, h) : 0 };
+  };
+  const inView = (cam, m) => { const k = 1 / cam.deg; return Math.abs(nearLon(m.lon, cam.lon) - cam.lon) * k < .48 && Math.abs(up(m.lat) - up(cam.lat)) * k < .27; };
+
+  const shots = map.shots.map((s, i) => {
+    let j = i; while (j < map.shots.length && !map.shots[j].marks.length) j++; if (j === map.shots.length) { j = i; while (j > 0 && !map.shots[j].marks.length) j--; } /* a shot with nothing in it belongs to the one it leads up to */
+    const own = map.shots[j].marks, changed = own.some(about), names = [...new Set((s.names || []).map((k) => (land && k === from.key ? to.key : k)))], base = { ...s, name: changed ? said(s.name) : s.name, names }; if (!changed) return base;
+    const key = own.filter((m) => about(m) || m.kind === 'hl' || m.kind === 'line'), a = framing(key), b = framing(key.map(change)), z = limit(a.wide && b.wide ? b.wide / a.wide * s.cam.deg : s.cam.deg, .35, Math.max(b.most, Math.min(150, s.cam.deg))) / s.cam.deg, go = (lon, lat) => [b.x + (nearLon(lon, a.x) - a.x) * z, limit(b.y + (up(lat) - a.y) * z, -170, 170)];
+    const c = go(s.cam.lon, s.cam.lat), cam = { lon: c[0], lat: limit(down(c[1]), -62, 76), deg: s.cam.deg * z };
+    return { ...base, cam, marks: s.marks.map((m) => {
+      if (about(m)) return change(m); if (m.kind === 'hl' || m.kind === 'line' || inView(cam, m)) return m;
+      const q = go(m.lon, m.lat); if (m.text) came.push(m.text); return { ...m, lon: q[0], lat: down(q[1]) }; /* out of sight now: it moves along, to be put right by hand */
+    }) };
+  });
+  const name = said(map.name) !== map.name ? said(map.name) : map.name + ' (' + to.name + ')'; return { map: { name: name.slice(0, 80), look: map.look, shots: fresh(shots) }, came };
 }

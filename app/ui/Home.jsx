@@ -5,6 +5,7 @@ import { city, country } from './places.js';
 import { empty, goFrom, lightUp, whenWords, zoomIn } from './maps.js';
 import { hold, picture } from './pictures.js';
 import { leftWords } from './MakeVideo.jsx';
+import { ChangePlace } from './ChangePlace.jsx';
 
 const BY = [['train', 'train'], ['ship', 'ship'], ['plane', 'plane'], ['car', 'car'], ['person', 'foot'], ['none', 'line only']];
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -12,7 +13,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export class Home extends Component {
   constructor(p) {
     super(p); this.C = window.MapCore; this.pics = {};
-    this.state = { zoom: country('EGY'), from: city('Moscow'), to: city('Vladivostok'), by: 'train', one: country('ESP'), two: country('PRT'), binning: null };
+    this.state = { zoom: country('EGY'), from: city('Moscow'), to: city('Vladivostok'), by: 'train', one: country('ESP'), two: country('PRT'), binning: null, changing: null };
   }
   componentDidMount() { this.off = this.C.whenReady(() => { if (!this.playing && this.demo) this.show(this.C.total(this.demo.shots) - .01); }); this.play(2); this.cards(); }
   componentDidUpdate() { this.cards(); }
@@ -39,7 +40,7 @@ export class Home extends Component {
     const S = this.state, { maps, job, onOpen } = this.props, make = (n) => () => onOpen(this.sentence(n), 'fresh'), wide = (p) => ({ width: `calc(${Math.min(20, Math.max(4, p.name.length) * .56 + 1.1).toFixed(1)}em)` });
     const box = (n, key, kinds, label) => <PlaceInput className="blank" style={wide(S[key])} label={label} value={S[key].name} kinds={kinds} auto take onPick={(p) => this.set(n, { [key]: p })} none="Nothing called that" />;
     return (<div className="home">
-      <div className="top"><span className="brand">Meridian</span>{job.state === 'making' && <span className="job" role="status">Making {job.name}, {Math.floor(job.done * 100)}%. {leftWords(job.left)}.<button type="button" className="quiet" onClick={() => window.computer.video.cancel()}>Cancel</button></span>}{job.state === 'done' && <span className="job" role="status">{job.name} is in your Movies folder.</span>}{job.state === 'failed' && <span className="job" role="alert">{job.name} was not made. {job.why}</span>}</div>
+      <div className="top"><span className="brand">Meridian</span>{job.state === 'making' && <span className="job" role="status">Making {job.name}, {Math.floor(job.done * 100)}%. {leftWords(job.left)}.<button type="button" className="quiet" onClick={() => window.computer.video.cancel()}>Cancel</button></span>}{job.state === 'done' && <span className="job" role="status">{job.name} {job.replaced ? 'was replaced' : 'is in your Movies folder'}.<button type="button" className="quiet" onClick={() => window.computer.video.show()}>Show in Finder</button></span>}{job.state === 'failed' && <span className="job" role="alert">{job.name} was not made. {job.why}</span>}</div>
       <div className="ask">
         <div className="says">
           <h1>What should the map do?</h1>
@@ -57,10 +58,11 @@ export class Home extends Component {
           <button type="button" className="pic" aria-label={'Open ' + m.name} onClick={() => onOpen(m, 'edit')} onPointerEnter={() => this.peek(m)} onPointerLeave={() => this.unpeek()}><canvas ref={(c) => { if (c) this.pics[m.id] = c; }} width="640" height="320" /></button>
           <div className="about"><strong>{m.name}</strong><span>{m.example ? 'Example' : whenWords(m.changed)}</span>
             {S.binning === m.id ? <div className="does"><span>Move it to the Trash?</span><button type="button" className="quiet" onClick={() => { this.setState({ binning: null }); this.props.onBin(m); }}>Yes</button><button type="button" className="quiet" onClick={() => this.setState({ binning: null })}>No, keep it</button></div>
-              : <div className="does"><button type="button" className="quiet" onClick={() => this.props.onCopy(m)}>Make a copy</button><button type="button" className="quiet" onClick={() => this.setState({ binning: m.id })}>Delete</button></div>}
+              : <div className="does"><button type="button" className="quiet" onClick={() => this.props.onCopy(m)}>Make a copy</button><button type="button" className="quiet" onClick={() => this.setState({ changing: m })}>Change place</button><button type="button" className="quiet" onClick={() => this.setState({ binning: m.id })}>Delete</button></div>}
           </div>
         </div>)}</div>
       </div>
+      {S.changing && <ChangePlace map={S.changing} onClose={() => this.setState({ changing: null })} onDone={(from, to) => this.props.onChangePlace(S.changing, from, to)} />}
     </div>);
   }
 }

@@ -26,14 +26,24 @@ const HowTo = ({ n }) => { const now = Math.min(n, 2); return (<><ol className="
 const Icons = ({ ed, m }) => <div className="icons">{Object.keys(ed.C.icons).map((k) => <Pick key={k} on={m ? !m.img && m.icon === k : ed.state.icon === k} aria-label={ed.C.icons[k].n} title={ed.C.icons[k].n} onClick={() => { ed.setState({ icon: k }); if (m) ed.tweak({ icon: k, img: undefined, ...(m.text ? {} : { name: 'Marker: ' + ed.C.icons[k].n }) }); }}><Art k={k} /></Pick>)}</div>;
 const Styles = ({ ed, m }) => <div className="styles">{LABELS.map(([k, n, d]) => <Pick key={k} on={m ? m.style === k : ed.state.pstyle === k} onClick={() => { ed.setState({ pstyle: k }); if (m) ed.tweak({ style: k, name: STYLES[k] + ': ' + (m.text || 'no words') }); }}><Line d={d} w={34} h={26} box="0 0 34 26" width={2.6} />{n}</Pick>)}</div>;
 
-/* a picture from the computer, made small and kept inside the map's own file */
-async function smaller(file) { const im = await createImageBitmap(file), z = Math.min(1, 512 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * z)); c.height = Math.max(1, Math.round(im.height * z)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/png'); }
+/* A picture from the computer. A small square copy goes inside the map's own file, so the original may be moved or deleted.
+   A photo fills the circle; a picture with a see-through background, such as a logo, is shown whole. */
+const SIDE = 512, viaPage = (src) => new Promise((done, no) => { const im = new Image(); im.onload = () => (im.naturalWidth ? done(im) : no(new Error('no size'))); im.onerror = () => no(new Error('not a picture')); im.src = src; });
+async function openPicture(file) {
+  try { return await createImageBitmap(file); } catch { /* not a kind every browser reads */ }
+  const url = URL.createObjectURL(file); try { return await viaPage(url); } catch { return await viaPage(await window.computer.picture(file)); } finally { URL.revokeObjectURL(url); } /* first drawings such as SVG, then whatever the Mac itself can open, such as iPhone photos */
+}
+async function smaller(file) {
+  const im = await openPicture(file), w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, c = Object.assign(document.createElement('canvas'), { width: SIDE, height: SIDE }), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high';
+  const lay = (s) => { x.clearRect(0, 0, SIDE, SIDE); x.drawImage(im, (SIDE - w * s) / 2, (SIDE - h * s) / 2, w * s, h * s); }; lay(SIDE / Math.max(w, h)); const p = x.getImageData(0, 0, SIDE, SIDE).data, x0 = Math.ceil((SIDE - w * SIDE / Math.max(w, h)) / 2) + 2, y0 = Math.ceil((SIDE - h * SIDE / Math.max(w, h)) / 2) + 2; let holes = 0;
+  for (let j = y0; j < SIDE - y0; j += 3) for (let i = x0; i < SIDE - x0; i += 3) if (p[(j * SIDE + i) * 4 + 3] < 128) holes++; const whole = holes > 40; lay(whole ? SIDE * .94 / Math.hypot(w, h) : SIDE / Math.min(w, h)); return c.toDataURL(whole ? 'image/png' : 'image/jpeg', .92);
+}
 
 function Mark({ ed, m }) {
   const K = ed.C.looks[ed.state.look], own = ed.own(), shots = ed.state.shots, others = K.hl.filter((_, i) => i !== 1).slice(0, 4), pal = m.kind === 'hl' ? K.hl : [m.kind === 'line' ? K.line : K.pen, ...others], hex = m.color || pal[0];
   const image = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const img = await smaller(f); if (ed.cur() && ed.cur().id === m.id) ed.tweak({ img }); } catch { ed.props.onTrouble('That picture could not be opened. Try a JPG or PNG.'); } };
   return (<>
-    {m.kind === 'icon' && <><Icons ed={ed} m={m} /><label className="own">{m.img ? 'Change my image' : 'Use my own image'}<input type="file" accept="image/*" aria-label="Use my own image" onChange={image} /></label></>}
+    {m.kind === 'icon' && <><Icons ed={ed} m={m} /><label className="own">{m.img && <img src={m.img} alt="" style={{ background: hex }} />}{m.img ? 'Change my image' : 'Use my own image'}<input type="file" accept="image/*" aria-label="Use my own image" onChange={image} /></label></>}
     {m.kind === 'point' && <Styles ed={ed} m={m} />}
     {(m.kind === 'icon' || m.kind === 'point') && <label className="field">Words<input ref={ed.r('words')} type="text" data-map="" maxLength={32} value={m.text || ''} onChange={(e) => ed.setWords(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }} /></label>}
     {m.kind === 'line' && <Route ed={ed} m={m} />}
