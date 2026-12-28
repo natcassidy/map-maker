@@ -14,7 +14,7 @@ def ok(name, cond, extra=""):
     global bad; bad += not cond; print("PASS" if cond else "FAIL", name, extra)
 
 
-W, C, S, T = load("world.json"), load("world-coarse.json"), load("states.json"), load("cities.json")
+W, C, S, T, N = load("world.json"), load("world-coarse.json"), load("states.json"), load("cities.json"), load("nature.json")
 
 
 def arcs_of(d): return [np.cumsum(np.array(a, float).reshape(-1, 2), 0) / d["q"] if a else None for a in d["arcs"]]
@@ -38,6 +38,8 @@ def polygons(places, arcs):
 
 
 fine, b0 = polygons(W["places"], arcs_of(W)); coarse, b1 = polygons(W["places"], arcs_of(C)); st, b2 = polygons(S["places"], arcs_of(S))
+pieces, b3 = polygons(W["areas"], arcs_of(W)); rough, b4 = polygons(W["areas"], arcs_of(C)); b0 += b3; b1 += b4; bare = {k: list(gs) for k, gs in fine.items()}
+for a, i in W["areas"].items(): fine[i["own"]] += pieces[a]; coarse[i["own"]] += rough[a]  # disputed land is kept apart; here it goes to whoever holds it
 ok("every outline closes, fine, coarse and states", b0 == b1 == b2 == 0, (b0, b1, b2))
 ok("keys are ISO codes", all(len(k) == 3 and k.isupper() for k in W["places"]), f"{sum(p['iso'] for p in W['places'].values())} ISO, others: " + " ".join(k for k, p in W["places"].items() if not p["iso"]))
 at = lambda lon, lat, s=fine: [k for k, gs in s.items() if any(g.contains(Point(lon, lat)) for g in gs)]
@@ -45,6 +47,17 @@ ok("South Sudan is separate from Sudan", at(31.6, 4.85) == ["SSD"] and at(32.5, 
 want = {"Paris": (2.35, 48.85, "FRA"), "Oslo": (10.75, 59.91, "NOR"), "Cairo": (31.24, 30.04, "EGY"), "Madrid": (-3.7, 40.4, "ESP"), "Lisbon": (-9.2, 38.75, "PRT"), "Vladivostok": (132.0, 43.2, "RUS"), "Pristina": (21.16, 42.66, "XKX"), "Dili": (125.6, -8.6, "TLS"), "Podgorica": (19.26, 42.44, "MNE"), "Asmara": (38.93, 15.33, "ERI"), "Point Roberts": (-123.06, 48.985, "USA"), "Tsawwassen": (-123.08, 49.02, "CAN")}
 miss = {n: at(x, y) for n, (x, y, k) in want.items() if at(x, y) != [k]}; ok("known places fall in the right country", not miss, miss)
 own = sum(1 for r in T["rows"] if r[3] in W["places"]); ok("cities point at a known country", own / len(T["rows"]) > .995, f"{own}/{len(T['rows'])}")
+
+# land that two countries claim, and names
+known = set(W["places"]) | set(W["areas"]); ways = [(d, c, w) for d, cs in W["disputes"].items() for c, w in cs.items()]
+ok("every disputed piece is on the map, and every choice gives it to a real country", all(p in known and k in W["places"] for _, _, w in ways for p, k in w["give"].items()) and all(sum(g.area for g in pieces[a]) > 1e-4 for a in pieces), f"{len(W['areas'])} pieces, {len(W['disputes'])} disputes, {len(ways)} choices")
+spots = {"crimea": (34.1, 45.2, "RUS"), "sahara": (-13.2, 26, "MAR"), "golan": (35.78, 33, "ISR"), "halaib": (35.5, 22.5, "EGY"), "arunachal": (94.5, 28, "IND")}; wrong = {n: (at(x, y), at(x, y, bare)) for n, (x, y, k) in spots.items() if at(x, y) != [k] or at(x, y, bare)}
+ok("disputed pieces are cut out of whoever holds them, and fit back in", not wrong, wrong)
+touch = [(d, c, p) for d, c, w in ways for p, k in w["give"].items() if d not in ("kurils", "taiwan", "cyprus", "kosovo", "somaliland") and not unary_union([g.buffer(.02) for g in {**bare, **pieces}[p]]).intersects(unary_union(bare[k] + [g for q, z in w["give"].items() if z == k and q != p for g in {**bare, **pieces}[q]]))]
+ok("a piece touches the country it can go to", not touch, touch)
+rows = N["rows"]; off = [r[0] for r in rows if not (r[5][0] - .6 <= r[3] <= r[5][2] + .6 and r[5][1] - .6 <= r[4] <= r[5][3] + .6)]; ok("every sea, river and desert lies inside its own box", not off, off[:9])
+must = {"Strait of Hormuz": (56.4, 26.5), "Suez Canal": (32.3, 30.6), "Persian Gulf": (52, 26.5), "Sahara": (8, 23), "Europe": (15, 50), "Red Sea": (38.5, 20.5), "Bab-el-Mandeb": (43.4, 12.6), "Mount Everest": (86.9, 28)}; lost = [n for n, (x, y) in must.items() if not any(r[0] == n and r[2] != "spot" and r[5][0] <= x <= r[5][2] and r[5][1] <= y <= r[5][3] for r in rows)]
+ok("the famous ones are there, in the right place", not lost, lost or f"{len(rows)} names")
 
 for name, polys in (("fine", fine), ("coarse", coarse)):
     allp = [g.buffer(0) for gs in polys.values() for g in gs]

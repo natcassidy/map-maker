@@ -22,7 +22,7 @@ export class Maps {
     return { first, maps: [...ids].map((id) => this.read(id)).filter(Boolean).sort((a, b) => String(b.changed).localeCompare(String(a.changed))) };
   }
 
-  text({ id, name, look, shots, example, changed }) { return JSON.stringify({ format: 1, id, name, look, example, changed: changed || new Date().toISOString(), shots }); }
+  text({ id, name, look, borders, shots, example, changed }) { return JSON.stringify({ format: 2, id, name, look, borders, example, changed: changed || new Date().toISOString(), shots }); }
 
   save(map) { /* one at a time, in order. Answers '' or what went wrong, in plain words */
     const n = this.next(map.id), job = this.queue.then(() => this.write(map, n)); this.queue = job.catch(() => {}); return job.then(() => '', trouble);

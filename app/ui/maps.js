@@ -1,5 +1,5 @@
 /* What a map is made of, the three sentences on the first screen, and the examples. The format is written down in AGENTS.md. */
-import { cityAt, country, nearLon } from './places.js';
+import { cityAt, country, frameOf, nearLon } from './places.js';
 const C = () => window.MapCore;
 
 let last = 0;
@@ -12,15 +12,49 @@ export const routeName = (m) => { const n = m.names || [], a = n[0], b = n[n.len
 export const hlName = (keys) => (keys.length > 1 ? 'Highlight ' + keys.length + (keys.every((k) => (C().places[k] || {}).state) ? ' states' : keys.some((k) => (C().places[k] || {}).state) ? ' places' : ' countries') : 'Highlight ' + (C().names[keys[0]] || ''));
 export const STYLES = { label: 'Label', circle: 'Circle', arrow: 'Arrow' };
 
-/* the shortest a shot can be and still look good */
-export const shortest = (s, i) => { const f = s.marks.some((m) => m.follow); return Math.max(i ? 1.5 : .8, (i ? (f ? 2.4 : 1.5) : .2) + s.marks.reduce((a, m) => a + (m.when === 'moving' ? .3 : { hl: 1, line: 1.6, point: .8, icon: .6 }[m.kind]), 0) + (i ? .4 : 0)); };
+/* ---- time ---- */
+/* `at`: the maker typed when this appears. Kept in seconds from the start of its shot, shown as seconds of the clip */
+export const timed = (m) => typeof m.at === 'number' && !m.follow;
+export const clock = (t) => { const x = Math.round(t * 100) / 100; return Math.abs(x * 10 - Math.round(x * 10)) < 1e-6 ? x.toFixed(1) : x.toFixed(2); };
+export const seconds = (text) => Math.round(parseFloat(String(text).replace(',', '.')) * 100) / 100;
 
-const shot = (name, secs, cam, marks = []) => ({ id: newId(), name, secs, names: [], cam, marks }), wide = (cam, deg) => shot('Wide', 1.5, { ...cam, deg: Math.min(130, deg) });
+/* the shortest a shot can be and still look good */
+export const shortest = (s, i) => {
+  const lead = i ? (s.marks.some((m) => m.follow) ? 2.4 : 1.5) : .2, tail = i ? .4 : 0; let t = lead, most = Math.max(i ? 1.5 : .8, lead + tail);
+  s.marks.forEach((m) => { if (timed(m)) { most = Math.max(most, m.at + .5); t = Math.max(lead, m.at + .5); } else { t += m.when === 'moving' ? .3 : { hl: 1, line: 1.6, point: .8, icon: .6 }[m.kind]; most = Math.max(most, t + tail); } }); return most;
+};
+/* Gives the shots new lengths. A thing with a typed time stays at that moment of the clip, as long as its shot is still on then; if not, it moves along with its shot. Changes the shots it is given */
+export function relength(shots, secs) {
+  let was = 0, now = 0; shots.forEach((s, i) => { const d = was - now, n = secs[i]; was += s.secs; now += n; s.secs = n; if (Math.abs(d) > 1e-6) s.marks.forEach((m) => { if (!timed(m)) return; const at = Math.round((m.at + d) * 100) / 100; if (at >= 0 && at <= n - .3) m.at = at; }); });
+}
+/* New lengths that add up to v seconds: { secs }, or { words, use } if that cannot be done.
+   Shots before the last typed time stay as they are, or that time would be wrong. So do shots whose length was typed, if the others can take it. The rest share: longer, all stretch alike; shorter, it comes out of what each can spare. */
+export function share(shots, v, longest) {
+  const sum = (a) => a.reduce((p, q) => p + q, 0), min = shots.map(shortest), from = shots.reduce((a, s, i) => (s.marks.some(timed) ? i : a), -1), all = shots.map((_, i) => i >= from), some = all.map((f, i) => f && shots[i].set !== 'shot');
+  const kept = (who) => sum(shots.map((s, i) => (who[i] ? 0 : s.secs))), least = (who) => kept(who) + sum(min.filter((_, i) => who[i])), low = Math.ceil(least(all) * 10 - 1e-6) / 10;
+  if (v < low) return { words: (from < 0 ? 'Shortest that looks good: ' : 'Shortest that keeps your times: ') + low.toFixed(1), use: low }; if (v > longest) return { words: 'Longest it can be: ' + longest, use: longest };
+  const who = some.includes(true) && v >= least(some) ? some : all, want = v - kept(who), mine = shots.map((s, i) => (who[i] ? s.secs : 0)), now = sum(mine), spare = shots.map((s, i) => (who[i] ? Math.max(0, s.secs - min[i]) : 0)), room = sum(spare), need = sum(min.filter((_, i) => who[i])), last = who.lastIndexOf(true); let left = Math.round(v * 10) - sum(shots.map((s, i) => (who[i] ? 0 : Math.round(s.secs * 10))));
+  return { secs: shots.map((s, i) => { if (!who[i]) return s.secs; const n = i === last ? left : Math.round((want >= now || !room ? s.secs * want / now : min[i] + spare[i] * Math.max(0, want - need) / room) * 10); left -= n; return n / 10; }) };
+}
+/* "Goes away when shot n starts" is kept as a number. After shots were added, moved or deleted it has to follow the same shot; if that one is gone, the one that came after it.
+   ids: the shots as they were, in order. Changes the shots it is given */
+export function followShots(ids, shots) {
+  shots.forEach((s, i) => s.marks.forEach((m) => {
+    if (typeof m.until !== 'number') return; let to = -1; for (let j = m.until; j < ids.length && to < 0; j++) to = shots.findIndex((x) => x.id === ids[j]);
+    if (to >= 0 && to <= i) to = i + 1; if (to < 0 || to >= shots.length) delete m.until; else m.until = to;
+  }));
+}
+
+const shot = (name, secs, cam, marks = []) => ({ id: newId(), name, secs, names: 'auto', cam, marks }), wide = (cam, deg) => shot('Wide', 1.5, { ...cam, deg: Math.min(130, deg) });
 
 export const empty = () => ({ name: 'New map', look: 'field', shots: [shot('First shot', 4, { lon: 30, lat: 30, deg: 120 })] });
 /* "Zoom in on ..." */
 export function zoomIn(p) {
   if (p.kind === 'city') return { name: p.name, look: 'field', shots: [wide({ lon: p.lon, lat: p.lat * .9 }, 80), shot(p.name, 5, { lon: p.lon + .6, lat: p.lat, deg: 13 }, [{ id: newId(), kind: 'point', name: 'Circle: ' + p.name, style: 'circle', text: p.name, lon: p.lon, lat: p.lat, rx: 52, ry: 44, when: 'after' }])] };
+  if (p.kind === 'nature') { /* a small place gets a circle round it, a big one just its name */
+    const f = frameOf(p), small = f.deg < 9, cam = { ...f, deg: small ? Math.max(f.deg, 6) : f.deg }, mark = small ? { name: 'Circle: ' + p.name, style: 'circle', rx: 52, ry: 44 } : { name: 'Label: ' + p.name, style: 'label' };
+    return { name: p.name, look: 'field', shots: [wide({ lon: cam.lon, lat: cam.lat * .9 }, Math.max(small ? 60 : 24, cam.deg * 2.6)), shot(p.name, 5, cam, [{ id: newId(), kind: 'point', text: p.name, lon: p.lon, lat: p.lat, when: 'after', ...mark }])] };
+  }
   const c = C().fit([p.key]); return { name: p.name, look: 'field', shots: [wide({ lon: c.lon * (p.kind === 'state' ? 1 : .9), lat: c.lat * .88 }, Math.max(24, c.deg * 3)), shot(p.name, 5.5, c, [{ id: newId(), kind: 'hl', name: 'Highlight ' + p.name, keys: [p.key], when: 'after' }])] };
 }
 /* "Go from ... to ... by ..." */
@@ -103,7 +137,7 @@ export function swap(map, from, to) {
 
   const shots = map.shots.map((s, i) => {
     let j = i; while (j < map.shots.length && !map.shots[j].marks.length) j++; if (j === map.shots.length) { j = i; while (j > 0 && !map.shots[j].marks.length) j--; } /* a shot with nothing in it belongs to the one it leads up to */
-    const own = map.shots[j].marks, changed = own.some(about), names = [...new Set((s.names || []).map((k) => (land && k === from.key ? to.key : k)))], base = { ...s, name: changed ? said(s.name) : s.name, names }; if (!changed) return base;
+    const own = map.shots[j].marks, changed = own.some(about), names = Array.isArray(s.names) ? [...new Set(s.names.map((k) => (land && k === from.key ? to.key : k)))] : s.names, base = { ...s, name: changed ? said(s.name) : s.name, names }; if (!changed) return base;
     const key = own.filter((m) => about(m) || m.kind === 'hl' || m.kind === 'line'), a = framing(key), b = framing(key.map(change)), z = limit(a.wide && b.wide ? b.wide / a.wide * s.cam.deg : s.cam.deg, .35, Math.max(b.most, Math.min(150, s.cam.deg))) / s.cam.deg, go = (lon, lat) => [b.x + (nearLon(lon, a.x) - a.x) * z, limit(b.y + (up(lat) - a.y) * z, -170, 170)];
     const c = go(s.cam.lon, s.cam.lat), cam = { lon: c[0], lat: limit(down(c[1]), -62, 76), deg: s.cam.deg * z };
     return { ...base, cam, marks: s.marks.map((m) => {
@@ -111,5 +145,5 @@ export function swap(map, from, to) {
       const q = go(m.lon, m.lat); if (m.text) came.push(m.text); return { ...m, lon: q[0], lat: down(q[1]) }; /* out of sight now: it moves along, to be put right by hand */
     }) };
   });
-  const name = said(map.name) !== map.name ? said(map.name) : map.name + ' (' + to.name + ')'; return { map: { name: name.slice(0, 80), look: map.look, shots: fresh(shots) }, came };
+  const name = said(map.name) !== map.name ? said(map.name) : map.name + ' (' + to.name + ')'; return { map: { name: name.slice(0, 80), look: map.look, borders: map.borders, shots: fresh(shots) }, came };
 }

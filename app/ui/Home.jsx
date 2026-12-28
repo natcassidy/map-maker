@@ -19,7 +19,7 @@ export class Home extends Component {
   componentDidUpdate() { this.cards(); }
   componentWillUnmount() { this.dead = true; this.off(); hold(false); cancelAnimationFrame(this.raf); cancelAnimationFrame(this.praf); }
 
-  sentence(n) { const S = this.state; return n === 1 ? zoomIn(S.zoom) : n === 2 ? goFrom(S.from, S.to, S.by) : lightUp(S.one, S.two); }
+  sentence(n) { const S = this.state; this.C.use(); return n === 1 ? zoomIn(S.zoom) : n === 2 ? goFrom(S.from, S.to, S.by) : lightUp(S.one, S.two); }
   set(n, o) { this.setState(o, () => this.play(n)); }
 
   /* the preview on the right plays whatever sentence was changed last */
@@ -29,10 +29,10 @@ export class Home extends Component {
     const f = () => { if (this.dead) return; const t = (performance.now() - T0) / 1000; this.show(Math.min(t, end)); if (t < end) this.raf = requestAnimationFrame(f); else this.playing = false; }; this.raf = requestAnimationFrame(f);
   }
 
-  cards() { this.props.maps.forEach((m) => { if (m.id !== this.over) picture(this.pics[m.id], m.id + m.changed + m.look, m.shots, this.C.total(m.shots), m.look); }); }
+  cards() { this.props.maps.forEach((m) => { if (m.id !== this.over) picture(this.pics[m.id], m.id + m.changed + m.look, m.shots, this.C.total(m.shots), m.look, m.borders); }); }
   peek(m) { /* point at a map and it plays */
     if (calm()) return; this.over = m.id; const T0 = performance.now(), end = this.C.total(m.shots) + 1, c = this.pics[m.id]; cancelAnimationFrame(this.praf);
-    const f = () => { if (this.dead || this.over !== m.id || !c.isConnected) return; this.C.render(c, this.C.frame(m.shots, ((performance.now() - T0) / 1000) % end, m.look)); c.dataset.id = ''; this.praf = requestAnimationFrame(f); }; f();
+    const f = () => { if (this.dead || this.over !== m.id || !c.isConnected) return; this.C.render(c, this.C.frame(m.shots, ((performance.now() - T0) / 1000) % end, m.look, { borders: m.borders })); c.dataset.id = ''; this.praf = requestAnimationFrame(f); }; f();
   }
   unpeek() { this.over = null; cancelAnimationFrame(this.praf); this.cards(); }
 
@@ -44,7 +44,7 @@ export class Home extends Component {
       <div className="ask">
         <div className="says">
           <h1>What should the map do?</h1>
-          <div className="say"><span>Zoom in on</span>{box(1, 'zoom', 'country state city', 'Place to zoom in on')}<button type="button" className="main" onClick={make(1)}>Make it</button></div>
+          <div className="say"><span>Zoom in on</span>{box(1, 'zoom', 'country state city nature', 'Place to zoom in on')}<button type="button" className="main" onClick={make(1)}>Make it</button></div>
           <div className="say"><span>Go from</span>{box(2, 'from', 'city', 'Start city')}<span>to</span>{box(2, 'to', 'city', 'End city')}<span>by</span><select aria-label="What travels" className="blank" value={S.by} onChange={(e) => this.set(2, { by: e.target.value })}>{BY.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select><button type="button" className="main" onClick={make(2)}>Make it</button></div>
           <div className="say"><span>Light up</span>{box(3, 'one', 'country state', 'First place to light up')}<span>and</span>{box(3, 'two', 'country state', 'Second place to light up')}<button type="button" className="main" onClick={make(3)}>Make it</button></div>
           <button type="button" className="quiet under" onClick={() => onOpen(empty(), 'empty')}>Or start with an empty map</button>

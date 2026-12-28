@@ -92,6 +92,7 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .kind span { font-size: 14px; font-weight: 400; color: #48626E; }
 .told { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 14px; border-radius: 6px; background: #EDF4F5; }
 .big { min-height: 52px; font-size: 17px; }
+.sheet .big { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 8px #FFFFFF; } /* always in sight, however much there is above it */
 .big + .note, .plain + .note { margin-top: -6px; }
 .plain { min-height: 44px; border: 1px solid #8FA9B3; border-radius: 6px; background: #FFFFFF; font-weight: 600; }
 .done { font-weight: 600; }
@@ -169,6 +170,20 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .swatches span { display: block; width: 100%; height: 100%; border-radius: 50%; }
 .members { display: flex; flex-wrap: wrap; gap: 6px; }
 .members button { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid #8FA9B3; border-radius: 6px; background: #FFFFFF; font-weight: 500; }
+.when { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.when input { width: 72px; height: 40px; padding: 0 8px; border: 1px solid #8FA9B3; border-radius: 6px; background: #FFFFFF; text-align: center; font-variant-numeric: tabular-nums; }
+.when.set input { border: 2px solid #A81863; font-weight: 600; }
+.when .quiet { margin-left: auto; min-height: 40px; }
+.claims { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px 14px; border-radius: 6px; background: #FFFFFF; }
+.sheet .claims { gap: 8px; background: #EDF4F5; }
+.claims summary { min-height: 24px; font-weight: 600; cursor: pointer; }
+.claims details[open] { display: flex; flex-direction: column; gap: 8px; }
+.claims details[open] > * + * { margin-top: 8px; }
+.way { display: grid; grid-template-columns: 1fr 1.35fr; align-items: center; gap: 10px; line-height: 1.2; }
+.sheet .way select { height: 38px; padding: 0 6px; }
+.claim { display: flex; flex-direction: column; gap: 4px; }
+.claim b { font-weight: 600; }
+.claim select { width: 100%; height: 40px; margin-top: 4px; padding: 0 8px; border: 1px solid #8FA9B3; border-radius: 6px; background: #FFFFFF; }
 .tick { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; font-weight: 600; }
 .tick small { display: block; font-weight: 400; font-size: 14px; color: #48626E; }
 .howto { display: flex; flex-direction: column; gap: 14px; list-style: none; }
@@ -190,6 +205,8 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .playrow { display: flex; align-items: center; gap: 18px; }
 .play { display: flex; align-items: center; justify-content: center; gap: 10px; width: 112px; }
 .playrow input[type=range] { flex: 1 1 260px; min-width: 120px; height: 32px; margin: 0; }
+.clock { flex: none; width: 62px; margin-right: -8px; color: #3D5863; font-variant-numeric: tabular-nums; }
+.clock b { color: #12303C; font-size: 18px; font-weight: 600; }
 .length { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .length input { width: 64px; height: 44px; border: 1px solid #8FA9B3; border-radius: 6px; background: #FFFFFF; text-align: center; font-weight: 600; }
 .length span { font-weight: 400; }
@@ -210,12 +227,15 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .cardhead label { flex: none; display: flex; align-items: center; gap: 2px; font-size: 14px; }
 .cardhead input { width: 50px; height: 28px; padding: 0; border: 1px solid #B4C7CE; border-radius: 4px; background: #FFFFFF; text-align: center; }
 .marks { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 2px 4px 5px; overflow-y: auto; }
-.marks button { flex: none; min-height: 25px; padding: 2px 6px; border: 0; border-radius: 4px; background: none; font-size: 14.5px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.marks button { display: flex; gap: 8px; flex: none; min-height: 25px; padding: 2px 6px; border: 0; border-radius: 4px; background: none; font-size: 14.5px; text-align: left; white-space: nowrap; }
+.marks button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.marks time { flex: none; font-weight: 400; color: #48626E; font-variant-numeric: tabular-nums; }
+.marks time.set { font-weight: 700; color: #12303C; }
 .marks button:hover { background: #DCE8EB; }
 .marks button[aria-pressed=true] { background: #F3D9E6; color: #7E0F48; font-weight: 700; }
 .marks button.lit { font-weight: 700; }
 .marks button:focus-visible { outline-offset: -3px; }
-.marks span { padding: 3px 6px; font-size: 14px; color: #48626E; }
+.marks p { padding: 3px 6px; font-size: 14px; color: #48626E; }
 .next { flex: 0 0 150px; margin-left: 14px; min-height: 150px; padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 2px dashed #5E7B87; border-radius: 6px; background: none; font-weight: 600; }
 .next:hover { background: #E2ECEF; }
 .next span { font-weight: 400; font-size: 14px; line-height: 1.2; color: #3D5863; }

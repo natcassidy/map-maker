@@ -35,9 +35,9 @@ export class App extends Component {
   saveNow() { this.take().forEach((m) => box.maps.saveNow(m)); }
   tell(wrong) { if (wrong) this.setState({ trouble: 'Your last change could not be saved. ' + wrong + ' Meridian keeps trying.' }); else if (this.state.trouble && this.state.trouble.startsWith('Your last change')) this.setState({ trouble: null }); }
 
-  open = (map, how) => { if (this.state.open) return; this.setState({ open: { how, map: { id: map.id || newMapId(), name: map.name, look: map.look, shots: map.shots } } }); };
+  open = (map, how) => { if (this.state.open) return; this.setState({ open: { how, map: { id: map.id || newMapId(), name: map.name, look: map.look, borders: map.borders, shots: map.shots } } }); };
   home = () => { this.save(); this.setState({ open: null, note: null }); };
-  copy = (m) => this.change({ id: newMapId(), name: m.name + ' copy', look: m.look, shots: copyShots(m.shots) });
+  copy = (m) => this.change({ id: newMapId(), name: m.name + ' copy', look: m.look, borders: m.borders, shots: copyShots(m.shots) });
   /* the same map about another country or city: a copy, opened at once */
   changePlace = (m, from, to) => { const { map, came } = swap(m, from, to); this.open(map, 'fresh'); this.setState({ note: came.length ? 'Check the words on the map: ' + came.join(', ') + ' came along from ' + from.name + '.' : null }); };
   bin = async (m) => { await this.save(); this.waiting.delete(m.id); try { await box.maps.bin(m.id); this.setState((s) => ({ maps: s.maps.filter((x) => x.id !== m.id) })); } catch (e) { console.error(e); this.setState({ trouble: m.name + ' could not be moved to the Trash.' }); } };

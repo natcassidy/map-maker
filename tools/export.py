@@ -44,9 +44,9 @@ def open_page(p, port):
     pg.goto(f"http://127.0.0.1:{port}/engine/?export"); pg.evaluate("loaded"); return b, pg
 
 
-SETUP = """async ([clip, w, h, clear]) => { window.shots = clip.shots; window.look = clip.look; window.clear = clear; await MapCore.fonts(clip.shots);
+SETUP = """async ([clip, w, h, clear]) => { window.shots = clip.shots; window.look = clip.look; window.borders = clip.borders; window.clear = clear; await MapCore.fonts(clip.shots);
   window.cv = document.createElement('canvas'); cv.width = w; cv.height = h; }"""
-DRAW = """async ([i, t]) => { const f = MapCore.frame(shots, t, look, { exact: true, clear });
+DRAW = """async ([i, t]) => { const f = MapCore.frame(shots, t, look, { exact: true, clear, borders });
   await MapCore.ready(cv, f); if (!MapCore.render(cv, f)) throw new Error('nothing drawn');
   const b = await new Promise(r => cv.toBlob(r, 'image/png')); const a = await fetch('/frame/' + i, { method: 'POST', body: b }); if (!a.ok) throw new Error('frame not saved'); }"""
 

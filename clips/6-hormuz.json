@@ -1,0 +1,92 @@
+{
+ "name": "Strait of Hormuz",
+ "look": "field",
+ "shots": [
+  {
+   "id": 1,
+   "name": "Middle East",
+   "secs": 2,
+   "names": "auto",
+   "cam": {
+    "lon": 45,
+    "lat": 29.71,
+    "deg": 66.65
+   },
+   "marks": [],
+   "seas": true
+  },
+  {
+   "id": 2,
+   "names": "auto",
+   "marks": [
+    {
+     "kind": "point",
+     "style": "label",
+     "text": "Strait of Hormuz",
+     "name": "Label: Strait of Hormuz",
+     "lon": 56.5,
+     "lat": 26.5,
+     "rx": 52,
+     "ry": 44,
+     "id": 21,
+     "when": "after",
+     "at": 1.4,
+     "until": 2
+    },
+    {
+     "kind": "hl",
+     "name": "Highlight Iran",
+     "keys": [
+      "IRN"
+     ],
+     "color": "#D9902A",
+     "id": 22,
+     "when": "after",
+     "at": 3.5
+    },
+    {
+     "kind": "hl",
+     "name": "Highlight United Arab Emirates",
+     "keys": [
+      "ARE"
+     ],
+     "color": "#B5402A",
+     "id": 23,
+     "when": "after",
+     "at": 6.2
+    },
+    {
+     "kind": "hl",
+     "name": "Highlight Oman",
+     "keys": [
+      "OMN"
+     ],
+     "color": "#2F6F66",
+     "id": 24,
+     "when": "after",
+     "at": 6.2
+    }
+   ],
+   "secs": 8.5,
+   "name": "Strait of Hormuz",
+   "cam": {
+    "lon": 56.45,
+    "lat": 26.55,
+    "deg": 8.05
+   }
+  },
+  {
+   "id": 3,
+   "names": "auto",
+   "marks": [],
+   "secs": 6,
+   "name": "Persian Gulf",
+   "cam": {
+    "lon": 52.46,
+    "lat": 27.29,
+    "deg": 17.67
+   },
+   "seas": true
+  }
+ ]
+}

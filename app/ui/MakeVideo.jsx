@@ -1,5 +1,6 @@
 /* The Make video sheet. The work itself is done by main/video.js, in windows nobody sees. */
 import { useEffect, useState } from 'react';
+import { AllClaims } from './Borders.jsx';
 
 const KEEP = 'video-settings', kept = () => { try { return { size: 'HD', fps: '24', ...JSON.parse(localStorage.getItem(KEEP)) }; } catch { return { size: 'HD', fps: '24' }; } };
 export const leftWords = (s) => (s === null || s === undefined ? 'Working out how long it will take' : s < 8 ? 'Nearly there' : s < 55 ? 'About ' + Math.ceil(s / 10) * 10 + ' seconds left' : s < 90 ? 'About a minute left' : 'About ' + Math.round(s / 60) + ' minutes left');
@@ -9,7 +10,7 @@ export function MakeVideo({ ed, job }) {
   const [how, setHow] = useState(kept), [seen, setSeen] = useState(ed.past), [found, setFiles] = useState(null), S = ed.state, { kind } = S, id = ed.props.map.id, name = S.name.trim() || 'My map', secs = ed.total() + 2, mine = job.map === id, making = job.state === 'making', files = found && found.kind === kind ? found : null; /* never the answer to an earlier question */
   useEffect(() => { let on = true; window.computer.video.names({ id, name, kind }).then((f) => { if (on) setFiles({ ...f, kind }); }); return () => { on = false; }; }, [id, name, kind, job.state]);
   const set = (o) => { const n = { ...how, ...o }; setSeen(job); setHow(n); localStorage.setItem(KEEP, JSON.stringify(n)); }, told = mine && job.state !== 'idle' && seen !== job && job.kind === kind; /* a finished message goes away once a setting or the map is changed */
-  const make = (replace) => window.computer.video.make({ map: { id, name, look: S.look, shots: S.shots }, kind, replace, ...how }), old = files && files.old, same = old && old.size === how.size && old.fps === +how.fps && Math.abs(old.secs - secs) < .05;
+  const make = (replace) => window.computer.video.make({ map: { id, name, look: S.look, borders: S.borders, shots: S.shots }, kind, replace, ...how }), old = files && files.old, same = old && old.size === how.size && old.fps === +how.fps && Math.abs(old.secs - secs) < .05;
   return (<div role="dialog" aria-label="Make video" className="sheet">
     {making ? (<>
       <p className="head">{mine ? 'Making your video' : 'Making another video first'}</p>
@@ -28,6 +29,7 @@ export function MakeVideo({ ed, job }) {
         {job.replaced && <p className="note">If Resolve still shows the old one, quit Resolve and open it again.</p>}{kind === 'clear' && <p className="note">Put it on a track above your footage. If the edges look wrong, right-click the clip in Resolve, choose Clip Attributes and set Alpha Mode to Straight.</p>}
         <button type="button" className="plain" onClick={() => window.computer.video.show()}>Show in Finder</button></div>}
       {told && job.state === 'failed' && <p role="alert" className="wrong">The video was not made. {job.why}</p>}
+      <AllClaims ed={ed} />
       <button type="button" className="main big" onClick={() => make(false)}>Make video</button>
       <p role="status" className="note">{files ? files.next : name}, {long(secs)} with the 2 spare. It goes in your Movies folder.</p>
       {old && <><button type="button" className="plain" onClick={() => make(true)}>Replace the old file</button>

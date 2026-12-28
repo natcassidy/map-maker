@@ -13,6 +13,7 @@ NOAA = "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/"
 FILES = {
     "ne_10m_admin_0_countries.zip": NE + "10m_cultural/ne_10m_admin_0_countries.zip",
     "ne_10m_admin_0_boundary_lines_land.zip": NE + "10m_cultural/ne_10m_admin_0_boundary_lines_land.zip",  # says which borders are disputed
+    "ne_10m_admin_0_disputed_areas.zip": NE + "10m_cultural/ne_10m_admin_0_disputed_areas.zip",  # the shapes of land that more than one country claims
     "ne_10m_admin_1_states_provinces.zip": NE + "10m_cultural/ne_10m_admin_1_states_provinces.zip",
     "ne_10m_populated_places.zip": NE + "10m_cultural/ne_10m_populated_places.zip",
     "10m_physical.zip": NE + "10m_physical/10m_physical.zip",

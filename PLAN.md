@@ -87,6 +87,27 @@ Read `AGENTS.md` first. Finish one stage, stop at its gate, and let the owner de
 | 3.7 | On GitHub's Macs it installs from the disk image, the Mac refuses it as expected, and it opens once the "downloaded" mark is taken off with a command. **Nobody has clicked "Open Anyway" yet, on any Mac.** A plain double-click would need a paid Apple account. The owner said no: they use it only on their own Mac |
 | 3.8 | **To do, with real people.** The sheet is below |
 
+### Would a video editor use it? (28 December 2026)
+
+An agent made a real job with the app: a 16.5-second clip about the Strait of Hormuz, timed to a voiceover. These were the four worst problems. The owner said to rework all four, and that is done:
+
+| Problem | Now |
+|---|---|
+| Nothing could be timed to a word in the voiceover. Things came up to 1.5 seconds late, and a typed total changed lengths set by hand | "Appears at" takes seconds. The play bar and the cards show the time. Typed lengths and times stay as they are |
+| Things vanished between two frames, and moving or deleting a shot cancelled every "Goes away" | They fade out in half a second, and "Goes away" follows its shot |
+| Crimea was drawn as Russia without a word | The app warns, and lets the maker choose, for eleven disputed areas |
+| Search did not know the Strait of Hormuz, the Sahara or Europe, and the quiet names in the samples could not be put on your own map | About 1,850 seas, straits, deserts, mountains, rivers and regions. "Names of countries" and "Names of seas" on every shot |
+
+The same clip, made again: every time is exact, and the length is 16.5. It is kept as `clips/6-hormuz.json`.
+
+Found, and **not done**, because nobody asked for it yet:
+
+- Labels, circles and arrows have one size, and arrows one direction.
+- Routes have no arrowhead.
+- "Next shot" always moves the camera. There is no "stay here".
+- Shots cannot be renamed.
+- Clicking a map's name on the first screen does not open it; only its picture does.
+
 ### Watching someone use it (task 3.8)
 
 Sit beside them, or share a screen. Say only this: *"Here is an app that makes map clips. Please say out loud what you are thinking. I can't help, but nothing you do is wrong."* Do not point, and do not finish their sentences.

@@ -30,7 +30,7 @@ export class Video {
   names({ id, name, kind }) { const o = this.old(id, kind); return { next: path.basename(this.free(fileName(name), KINDS[kind].ext)), old: o && { name: path.basename(o.file), size: o.size, fps: o.fps, secs: o.secs } }; }
   remember(id, kind, o) { this.made[id] = { ...this.made[id], [kind]: o }; try { fs.writeFileSync(this.record + '.new', JSON.stringify(this.made)); fs.renameSync(this.record + '.new', this.record); } catch { /* then "Replace the old file" is not offered next time */ } }
 
-  /* order: { map: { id, name, look, shots }, kind: 'map' | 'clear', size: 'HD' | '4K', fps: 24 | 25 | 30, replace } */
+  /* order: { map: { id, name, look, borders, shots }, kind: 'map' | 'clear', size: 'HD' | '4K', fps: 24 | 25 | 30, replace } */
   async make({ map, kind, size, fps, replace }) {
     if (this.busy) return this.job; const n = (this.n = (this.n || 0) + 1); kind = KINDS[kind] ? kind : 'map'; size = SIZES[size] ? size : 'HD'; fps = [24, 25, 30].includes(+fps) ? +fps : 24;
     const [w, h] = SIZES[size], secs = Math.round((map.shots.reduce((a, s) => a + s.secs, 0) + SPARE) * 100) / 100, frames = Math.round(secs * fps), old = replace && this.old(map.id, kind), name = old ? path.basename(old.file) : fileName(map.name) + KINDS[kind].ext;
@@ -40,7 +40,7 @@ export class Video {
       fs.mkdirSync(this.scratch, { recursive: true }); fs.mkdirSync(this.movies(), { recursive: true }); const need = frames * w * h * KINDS[kind].room, room = Math.min(...[this.scratch, this.movies()].map(left)); if (room < need) { this.fail(`There is not enough room on your disk. This video needs about ${bytes(need)}, and ${bytes(room)} is free.`); return this.job; }
       this.part = path.join(this.scratch, `video-${process.pid}-${n}${KINDS[kind].ext}`);
       const many = hands(w), wins = (this.wins = Array.from({ length: many + 1 }, () => this.hidden())), ports = []; await Promise.all(wins.map((x) => x.loadURL('map://app/video/index.html'))); if (this.wins !== wins) return this.job; /* cancelled meanwhile */
-      const o = { shots: map.shots, look: map.look, clear: kind === 'clear', w, h, fps, frames, out: this.part, ffmpeg: this.ffmpeg };
+      const o = { shots: map.shots, look: map.look, borders: map.borders, clear: kind === 'clear', w, h, fps, frames, out: this.part, ffmpeg: this.ffmpeg };
       wins.slice(1).forEach((x) => { const { port1, port2 } = new MessageChannelMain(); ports.push(port1); x.webContents.postMessage('video:draw', o, [port2]); }); wins[0].webContents.postMessage('video:collect', o, ports);
     } catch (e) { if (this.n === n && this.busy) this.fail(trouble(e)); }
     return this.job;
