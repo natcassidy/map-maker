@@ -36,7 +36,7 @@ export class Editor extends Component {
   componentWillUnmount() { this.dead = true; hold(false); cancelAnimationFrame(this.raf); clearTimeout(this.lazy); this.off(); this.unmenu(); this.watch.disconnect(); this.refs_.stage?.removeEventListener('wheel', this.wheel); window.removeEventListener('keydown', this.keys); if (window.app === this) window.app = null; }
   componentDidUpdate(_, was) {
     this.report(); if (this.touched && document.activeElement === document.body) this.refs_.stage?.focus({ preventScroll: true });
-    if (!this.state.playing) this.paint(); if (was.playing !== this.state.playing) hold(this.state.playing);
+    if (was.mark !== this.state.mark || was.playing !== this.state.playing) document.querySelector('.marks [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (!this.state.playing) this.paint(); if (was.playing !== this.state.playing) hold(this.state.playing);
   }
   report() { /* anything that changed the map is handed up, to be saved */
     const { shots, name, look } = this.state, t = this.told; if (t && t.shots === shots && t.name === name && t.look === look) return;

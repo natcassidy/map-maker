@@ -1,4 +1,4 @@
-/* Opens the app for a test, with its own empty folder for maps and videos. MERIDIAN_APP=path tests a packaged app instead of this folder. */
+/* Opens the app for a test, with its own empty folder for maps and videos. MERIDIAN_APP=path tests a packaged app instead of this folder. MERIDIAN_WINDOW=1080x672 tries a small window. */
 import { _electron } from 'playwright-core';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,7 +15,7 @@ export async function open(home = newHome()) {
   const packaged = process.env.MERIDIAN_APP, args = packaged ? [] : [APP]; if (process.platform === 'linux') args.unshift('--no-sandbox');
   const app = await _electron.launch({ executablePath: packaged || createRequire(import.meta.url)('electron'), args, env: { ...process.env, MERIDIAN_HOME: home, NODE_OPTIONS: '' } });
   const page = await app.firstWindow(), errors = []; page.on('pageerror', (e) => errors.push(e.stack || String(e))); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 860)); await page.waitForFunction(() => window.home && window.home.state.ready, null, { timeout: 60000 });
+  const [w, h] = (process.env.MERIDIAN_WINDOW || '1440x860').split('x').map(Number); await app.evaluate(({ BrowserWindow }, z) => BrowserWindow.getAllWindows()[0].setContentSize(...z), [w, h]); await page.waitForFunction(() => window.home && window.home.state.ready, null, { timeout: 60000 });
 
   const box = () => page.locator('canvas[aria-label^="Your map"]').boundingBox(), T = {
     app, page, home, errors, wait,

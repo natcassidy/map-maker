@@ -104,8 +104,10 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .zooms { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 2px; }
 .zooms button { width: 44px; height: 44px; border: 0; border-radius: 6px 6px 0 0; background: #EDF4F5; }
 .zooms button + button { border-radius: 0 0 6px 6px; }
-.hint { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 6px 4px 16px; border-radius: 6px; background: #12303C; color: #FFFFFF; font-weight: 600; white-space: nowrap; }
+.hint { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 6px 4px 16px; border-radius: 6px; background: #12303C; color: #FFFFFF; font-weight: 600; white-space: nowrap; pointer-events: none; } /* clicks go through the words to the map */
+.hint.low { top: auto; bottom: 14px; }
 .hint span { padding-right: 10px; }
+.hint button { pointer-events: auto; }
 .hint button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 4px; background: none; color: inherit; font-weight: 600; }
 .moves { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; padding: 4px; border-radius: 6px; background: #12303C; white-space: nowrap; }
 .moves button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 4px; background: none; color: #FFFFFF; font-weight: 600; }
@@ -115,7 +117,7 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .menu button svg { flex: none; }
 .menu button:hover { background: #D3E2E7; }
 
-.panel { flex: 0 0 auto; width: clamp(300px, 24vw, 380px); display: flex; flex-direction: column; gap: 16px; padding: 18px 20px; background: #EDF4F5; overflow-y: auto; }
+.panel { flex: 0 0 auto; width: clamp(300px, 24vw, 380px); display: flex; flex-direction: column; gap: 16px; padding: 18px 20px; background: #EDF4F5; overflow: hidden auto; }
 .title { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .title h2 { font-size: 21px; line-height: 1.2; font-weight: 700; overflow-wrap: anywhere; }
 .title .quiet { flex: none; margin: -9px 0 -11px; }
@@ -199,3 +201,6 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .next:hover { background: #E2ECEF; }
 .next span { font-weight: 400; font-size: 14px; line-height: 1.2; color: #3D5863; }
 @media (max-width: 1240px) { .spare { display: none; } }
+@media (max-height: 790px) { /* a small window: everything still fits, with more room for the map */
+  .tools { gap: 3px; } .tools button { min-height: 60px; gap: 3px; font-size: 14px; } .card { height: 156px; } .next { min-height: 130px; } .shots { gap: 8px; padding: 8px 16px 12px; }
+}

@@ -7,6 +7,7 @@ export function Tools({ ed }) {
 
 export function Stage({ ed }) {
   const S = ed.state, r = ed.r, sh = S.shots[S.sel], n = S.draft ? S.draft.pts.length : 0;
+  const last = n && ed.cam && ed.px(...S.draft.pts[n - 1]), low = last && last[1] < 330; /* out of the way of the next click, which is usually near the last one */
   const hint = S.playing ? null : S.tool === 'route' ? ['Click where the route starts', 'Now click where it goes', 'Keep clicking, or double-click to finish'][Math.min(n, 2)] : S.tool === 'marker' || S.tool === 'label' ? 'Click the map to place it' : S.tool === 'highlight' ? (S.parts ? 'Click a state or province' : 'Click a country') : !S.free && !S.menu && S.shots.length === 1 && !sh.marks.length ? 'Drag to move around. Click to add something.' : null;
   return (<div className="stage"><div className="frame">
     <canvas ref={r('stage')} width="1280" height="720" tabIndex="0" role="application" aria-label="Your map. Drag to pan, scroll to zoom, click to add something." onPointerDown={ed.down} onPointerMove={ed.move} onPointerUp={ed.up} onPointerCancel={ed.up} onPointerLeave={ed.leave} style={{ cursor: S.tool === 'move' ? 'grab' : 'crosshair' }} />
@@ -15,7 +16,7 @@ export function Stage({ ed }) {
     </svg>
     <span ref={r('tip')} className="tip" />
     <div className="zooms"><button type="button" aria-label="Closer" onClick={() => ed.zoom(.7)}><Line d="M8 1v14M1 8h14" w={16} h={16} box="0 0 16 16" width={2} /></button><button type="button" aria-label="Further away" onClick={() => ed.zoom(1.4)}><Line d="M1 8h14" w={16} h={16} box="0 0 16 16" width={2} /></button></div>
-    {hint && <div role="status" className="hint"><span>{hint}</span>{S.tool === 'route' && n > 0 && <button type="button" onClick={() => ed.backPoint()}>Undo point</button>}{S.tool === 'route' && n > 1 && <button type="button" className="lit" onClick={() => ed.finish()}>Done</button>}</div>}
+    {hint && <div role="status" className={'hint' + (low ? ' low' : '')}><span>{hint}</span>{S.tool === 'route' && n > 0 && <button type="button" onClick={() => ed.backPoint()}>Undo point</button>}{S.tool === 'route' && n > 1 && <button type="button" className="lit" onClick={() => ed.finish()}>Done</button>}</div>}
     {S.free && S.tool === 'move' && !S.playing && <Moves ed={ed} />}
     {S.menu && <Menu ed={ed} />}
   </div></div>);
