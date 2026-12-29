@@ -1,4 +1,5 @@
-/* Each map is one file, `<id>.json`. The version before the last change is kept beside it as `<id>.previous.json`.
+/* Used by both apps: a clip about a page (quotes/) is kept in the same way as a map.
+   Each map is one file, `<id>.json`. The version before the last change is kept beside it as `<id>.previous.json`.
    A file is written in full under another name and then swapped in, so a crash can never leave half a map. */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,7 +7,7 @@ import path from 'node:path';
 const ID = /^[a-z0-9-]{4,60}$/i;
 
 export class Maps {
-  constructor(folder) { this.folder = folder; this.fresh = !fs.existsSync(folder); this.queue = Promise.resolve(); this.turn = {}; fs.mkdirSync(folder, { recursive: true }); }
+  constructor(folder, format = 3) { this.folder = folder; this.format = format; this.fresh = !fs.existsSync(folder); this.queue = Promise.resolve(); this.turn = {}; fs.mkdirSync(folder, { recursive: true }); }
   file(id, kind = '') { if (!ID.test(id)) throw new Error('Not a map: ' + id); return path.join(this.folder, id + kind + '.json'); }
 
   read(id) { /* the map, or the version before it if the file is damaged */
@@ -22,7 +23,7 @@ export class Maps {
     return { first, maps: [...ids].map((id) => this.read(id)).filter(Boolean).sort((a, b) => String(b.changed).localeCompare(String(a.changed))) };
   }
 
-  text({ id, name, look, borders, shots, example, changed }) { return JSON.stringify({ format: 3, id, name, look, borders, example, changed: changed || new Date().toISOString(), shots }); }
+  text({ id, name, look, borders, shots, example, changed }) { return JSON.stringify({ format: this.format, id, name, look, borders, example, changed: changed || new Date().toISOString(), shots }); }
 
   save(map) { /* one at a time, in order. Answers '' or what went wrong, in plain words */
     const n = this.next(map.id), job = this.queue.then(() => this.write(map, n)); this.queue = job.catch(() => {}); return job.then(() => '', trouble);

@@ -33,8 +33,8 @@ export function relength(shots, secs) {
 }
 /* New lengths that add up to v seconds: { secs }, or { words, use } if that cannot be done.
    Shots before the last typed time stay as they are, or that time would be wrong. So do shots whose length was typed, if the others can take it. The rest share: longer, all stretch alike; shorter, it comes out of what each can spare. */
-export function share(shots, v, longest) {
-  const sum = (a) => a.reduce((p, q) => p + q, 0), min = shots.map(shortest), from = shots.reduce((a, s, i) => (s.marks.some(timed) ? i : a), -1), all = shots.map((_, i) => i >= from), some = all.map((f, i) => f && shots[i].set !== 'shot');
+export function share(shots, v, longest, min = shots.map(shortest)) { /* min: the shortest each shot can be. The quotes app has its own idea of that */
+  const sum = (a) => a.reduce((p, q) => p + q, 0), from = shots.reduce((a, s, i) => (s.marks.some(timed) ? i : a), -1), all = shots.map((_, i) => i >= from), some = all.map((f, i) => f && shots[i].set !== 'shot');
   const kept = (who) => sum(shots.map((s, i) => (who[i] ? 0 : s.secs))), least = (who) => kept(who) + sum(min.filter((_, i) => who[i])), low = Math.ceil(least(all) * 10 - 1e-6) / 10;
   if (v < low) return { words: (from < 0 ? 'Shortest that looks good: ' : 'Shortest that keeps your times: ') + low.toFixed(1), use: low }; if (v > longest) return { words: 'Longest it can be: ' + longest, use: longest };
   const who = some.includes(true) && v >= least(some) ? some : all, want = v - kept(who), mine = shots.map((s, i) => (who[i] ? s.secs : 0)), now = sum(mine), spare = shots.map((s, i) => (who[i] ? Math.max(0, s.secs - min[i]) : 0)), room = sum(spare), need = sum(min.filter((_, i) => who[i])), last = who.lastIndexOf(true); let left = Math.round(v * 10) - sum(shots.map((s, i) => (who[i] ? 0 : Math.round(s.secs * 10))));

@@ -1,0 +1,14 @@
+How to open Excerpt for the first time
+
+1. Drag Excerpt onto the Applications folder, in the window this file came in.
+2. Open your Applications folder and double-click Excerpt.
+3. Your Mac says it could not check the app. That is because Excerpt is not yet
+   registered with Apple. Click Done. Do not click Move to Bin.
+4. Open System Settings, then Privacy & Security. Scroll down to Security.
+   It says that Excerpt was blocked. Click Open Anyway, and Open Anyway again.
+   Your Mac may ask for your password or your fingerprint.
+
+After that a double-click is enough. A newer version of Excerpt asks once more.
+
+Excerpt needs a Mac with an Apple chip (M1 or later). It works without the internet.
+Your pages and clips stay on your computer. Your videos go into your Movies folder.

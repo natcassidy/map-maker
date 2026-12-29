@@ -1,4 +1,6 @@
-# Build plan: three stages
+# Build plan
+
+The map app comes first, in three stages. The quotes app and the list of later tools are at the end.
 
 Read `AGENTS.md` first. Finish one stage, stop at its gate, and let the owner decide.
 
@@ -142,6 +144,47 @@ Ask them for three things, one at a time:
 What two people stumble on is a fault in the app, not in the people. Fix those first.
 
 **Gate (the owner decides):** those YouTubers each make a clip with a route and a marker without help, and the owner has used a clip in a published video.
+
+---
+
+## The quotes app
+
+**Goal, in the owner's words (29 December 2026):** "a user experience that's easy to use and that is flexible as well."
+
+**Status:** built. Waits for the owner to try it.
+
+Works, and was tried on Linux: pages from a PDF, a picture or typed words; dragging over words, clicking a sentence, pasting a quote to find it; six ways to mark words; darkening the rest; the camera moving in or staying; four camera angles; several pages on one desk; notes, circles and arrows; trimming, turning and torn edges; typed times and lengths; four looks; both kinds of video.
+
+**Not tried:** a real Mac, pasting a screenshot on one, iPhone photos, and putting a video in Resolve.
+
+### What stopped the owner
+
+Nothing reported yet.
+
+### Ideas for it, not promised
+
+- Open a web page or a news article by its address, with its headline and the name of the paper. This needs the app to go online, which it now never does: ask the owner first.
+- Apple's own text reader (Vision) in place of Tesseract, if words in photos are often read wrong. Also for other languages than English.
+- Blur a name or a face instead of blacking it out.
+- Type a quote's translation under it.
+
+---
+
+## Later: other tools like these
+
+The owner asked on 29 December 2026 to keep this list for future phases. The order is a suggestion: the ones that save most work and share most with what is here come first. **Do not start one until the owner says so.**
+
+| # | Tool | What it does | What it can take from here |
+|---|---|---|---|
+| 1 | **Photo cutouts** | A person or thing lifted out of a photo, with a white edge like a scissor cut, that slides in on paper and moves in depth. The app finds the outline by itself | The desk, paper, shadows and camera of the quotes app |
+| 2 | **Connection board** | Photos, names and clippings pinned on a wall, with string drawn between them. The camera goes from one to the next | Pages, notes and shots of the quotes app, cutouts from 1, routes of the map app |
+| 3 | **Timeline** | A long line of years the camera travels along, stopping at dates with a picture and a few words | Shots and typed times |
+| 4 | **Charts that tell a story** | One line or a few bars that grow as they are talked about, with one point marked by hand. Numbers pasted from a sheet | The looks, the pen, notes and arrows |
+| 5 | **Showing scale** | Things set beside each other at their true size, such as a ship and a football pitch, or one million as dots | The looks and the camera |
+
+Left out on purpose: titles, captions and words that type themselves. DaVinci Resolve already does those.
+
+Before the third tool, think about one app with a choice at the start ("A map", "A page", ...) instead of many. The two now share most of their code, but are separate so that neither gets harder to use.
 
 ---
 

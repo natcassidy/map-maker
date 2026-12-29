@@ -1,10 +1,27 @@
 # Map animation app: read this first
 
-You are building a small Mac app that makes animated map clips for videos. The person who owns it is a solo video maker. They are not a programmer. They edit in DaVinci Resolve on an Apple Silicon MacBook.
+There are two small Mac apps here for one person, a solo video maker who is not a programmer and edits in DaVinci Resolve on an Apple Silicon MacBook Pro:
+
+- **Meridian** (`app/`) makes animated map clips. Most of this file is about it.
+- **Excerpt** (`quotes/`) makes clips of a page with words highlighted on it. See "The quotes app".
+
+More may follow. The list is in `PLAN.md`, under "Later: other tools like these".
 
 Read this file, then `PLAN.md`. Do only the stage you were given, and stop at its gate.
 
+## How much care to spend on testing and GitHub
+
+The owner said on 28 and 29 December 2026: they run these apps only on their own MacBook Pro, will never give them to anyone else, do not care much about CI/CD, and do not want a lot of time spent on testing. **Getting it working comes first, and it has to be easy to use and flexible.** So:
+
+- Try what you changed once, in the real app, and look at the picture. Do not write big test suites or chase rare cases.
+- Do not add checks to GitHub. It is only there to make the two Mac apps.
+- Do not work on signing, installers, updates, other computers or other people's needs.
+
 ## Where things stand
+
+**The quotes app is built (29 December 2026) and the owner has not tried it yet.** It has only been run on Linux, never on a Mac, and no video from it has been put into Resolve. When the owner reports something, write it in `PLAN.md` and fix it first.
+
+About Meridian:
 
 **Stage 3 is built, and waits for the owner.** Every check an agent can make has been made. What is left can only be done by people:
 
@@ -44,8 +61,9 @@ When easy and powerful conflict, easy wins.
 | Path | What it is |
 |---|---|
 | `PLAN.md` | The three stages, split into tasks with checks |
-| `app/` | The Mac app. See "The app" |
-| `.github/workflows/mac-app.yml` | Makes the app for macOS 26, checks that it opens, and keeps it to download |
+| `app/` | The map app. See "The app" |
+| `quotes/` | The quotes app. See "The quotes app" |
+| `.github/workflows/mac-app.yml` | Makes both apps for macOS 26, checks that the map app opens, and keeps them to download |
 | `engine/engine.js` | The real map drawing engine, from stage 1. No dependencies |
 | `engine/data/` | Finished map data the engine reads. Built by `tools/`, so do not edit by hand |
 | `engine/fonts/` | Montserrat and Barlow, packaged |
@@ -183,6 +201,52 @@ What the app does that the prototype did not. The owner has not commented on the
 - Space plays and pauses. Arrow keys and Enter work in the search list.
 - "Everything except the map" is also shown on the map itself, over a checkerboard, while the Make video sheet is open. The sheet starts at "Whole map" each time a map is opened, so nobody makes a see-through video by accident.
 - Own pictures: a photo fills the circle, a logo with a see-through background is shown whole. SVG works. iPhone photos (HEIC) are read by the Mac itself, and that path has not been tried with a real one.
+
+## The quotes app
+
+"Excerpt" is a placeholder name. You bring in a page, drag over the words, and the camera moves in while they are marked. It is made to feel like Meridian: the same looks, shots, "Move to here" question, typed times, saving and Make video sheet.
+
+- To run it: `cd app && npm ci && npx install-electron && npm run quotes`. There is one set of libraries for both apps, in `app/node_modules`.
+- To try the everyday things after a change: `npm run test:quotes` in `app/`. Two minutes. `EXCERPT_PICTURES=folder` keeps pictures.
+- To get the finished Mac app: the same GitHub run that makes `Meridian.dmg` also makes `Excerpt.dmg`.
+
+| Path in `quotes/` | What it does |
+|---|---|
+| `engine/page.js` | Draws everything, as `window.PageCore`. Also puts itself in the place of `window.MapCore`, so the map app's exporter and small pictures work unchanged |
+| `ui/App.jsx` | The list of clips, saving, and pages that are dropped, pasted, chosen or typed |
+| `ui/Editor.jsx` | Everything that happens to an open clip. `Bar`, `Stage`, `Panel` and `Shots` only draw the pieces |
+| `ui/clips.js` | What a clip is made of, the sums about time and pages, and the three examples |
+| `ui/read.js`, `ui/words.js` | Where the words of a page are, and finding, dragging over and clicking them |
+| `ui/typeset.js` | Turns typed words into a page |
+| `main/main.js`, `main/preload.cjs` | The window, the menus, and what the screens may ask of the computer |
+
+**It shares code with the map app.** `app/main/maps.js` (saving), `app/main/video.js` and `app/video/draw.js` (Make video), `app/ui/maps.js` (sums about time), `app/ui/style.css`, `icons.jsx` and `pictures.js`, and from `engine/engine.js` the looks and the pen (`MapCore.kit`). If you change one of these, try both apps.
+
+A clip is `Clips/<id>.json` in `~/Library/Application Support/Excerpt`, and its pages are pictures in `Pages/` beside it, with their words in a file of the same name:
+
+```js
+{ name, look,
+  shots: [ {
+    id, name, secs, set, still,
+    angle: 'low' | 'flat' | 'left' | 'right',  // missing is 'low', leaning back a little
+    cam: { x, y, w },                          // the middle, and how much of the desk fits across. A page is 1000 wide
+    on: pageId, whole: pageId,                 // the page it looks at. `whole`: always fit all of that page
+    by: markId, mine: true,                    // made only to move in on that highlight. `mine`: the maker chose this view, so leave it
+    marks: [
+      { id, kind: 'page', src, w, h, x, y, turn, size, crop, edge: 'torn', how: 'there' | 'drop' | 'slide', typed },
+      { id, kind: 'hl', page, style: 'marker' | 'under' | 'ring' | 'tear' | 'strike' | 'bar', boxes, text, from, to, ink, dim, pace: 'quick', secs },
+      { id, kind: 'point', page, style: 'label' | 'circle' | 'arrow', text, hand, x, y, unit, size, rx, ry, ink }
+    ] } ] }
+```
+
+`name`, `when`, `at` and `until` work as in a map.
+
+- **Highlighting words adds a shot that moves in on them,** unless they can already be read well from where the camera is. "Stay where it is" puts the highlight into the shot before.
+- **The words of a PDF come from the PDF. Those of a picture are read with Tesseract** on this computer, in English, in the background after the page is shown. That takes a few seconds. Where it fails, a box can be drawn by hand (Option and drag).
+- **Tesseract must look for columns** (`tessedit_pageseg_mode` 3). Left alone, it reads two columns as one.
+- **Nothing goes online,** so it cannot open a web page by its address. A screenshot of the page can be pasted.
+- **Lengths are automatic until somebody types one.** A highlight is swept at the speed of reading aloud, unless "Quick" or a number of seconds is chosen.
+- Pages are never deleted from the `Pages` folder, even when no clip uses them any more.
 
 ## The engine
 

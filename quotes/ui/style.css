@@ -1,0 +1,60 @@
+/* What the quotes app has besides the style of the map app (app/ui/style.css) */
+.bring { flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.bring h1 { font-size: 28px; line-height: 1.2; font-weight: 700; }
+.dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 230px; padding: 24px; border: 3px dashed #5E7B87; border-radius: 10px; background: #EDF4F5; }
+.dropzone:hover { border-color: #A81863; background: #FFFFFF; }
+.dropzone b { font-size: 20px; font-weight: 600; }
+.dropzone span { color: #48626E; }
+.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.plain { padding: 0 14px; }
+.plain:hover { border-color: #5E7B87; background: #F6FAFB; }
+.demo { flex: 1 1 560px; max-width: 760px; background: #6A5A42; }
+.map .pic canvas { aspect-ratio: 16 / 9; }
+.pic { background: #6A5A42; }
+.called { align-self: flex-start; max-width: 100%; padding: 0; border: 0; background: none; font-weight: 600; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.called:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.working { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; background: rgba(18, 48, 60, .28); }
+.working span { padding: 14px 22px; border-radius: 6px; background: #12303C; color: #FFFFFF; font-weight: 600; font-size: 18px; }
+.over { position: fixed; inset: 12px; z-index: 40; display: grid; place-items: center; border: 4px dashed #A81863; border-radius: 14px; background: rgba(237, 244, 245, .86); pointer-events: none; }
+.over b { font-size: 30px; }
+
+.find { flex: 0 1 400px; }
+.option.words { align-items: flex-start; padding: 8px 10px; }
+.option .says { display: block; flex: 1; gap: 0; color: #48626E; font-size: 15px; text-align: left; }
+.option mark { background: #F8DD86; color: #12303C; font-weight: 600; }
+.frame { background: #6A5A42; }
+.frame canvas { cursor: text; }
+.tools hr { width: 60%; margin: 6px auto; border: 0; border-top: 1px solid #A9BFC8; }
+.tinted { fill: rgba(248, 198, 47, .3); }
+.chosen { fill: rgba(248, 198, 47, .55); }
+.sheetline { fill: none; stroke: #A81863; stroke-width: 2.5; stroke-dasharray: 7 6; }
+
+.six { grid-template-columns: repeat(3, 1fr); }
+.swatches span { box-shadow: inset 0 0 0 1px rgba(18, 48, 60, .18); }
+textarea { font: inherit; color: inherit; resize: none; user-select: text; }
+.field textarea { width: 100%; padding: 9px 10px; border: 1px solid #8FA9B3; border-radius: 6px; background: #FFFFFF; font-weight: 400; line-height: 1.35; }
+.field.turn input { height: 28px; padding: 0; border: 0; background: none; }
+.pick:disabled { opacity: .45; border-color: #B4C7CE; }
+.looks canvas { aspect-ratio: 16 / 9; border: 3px solid transparent; border-radius: 4px; background: #6A5A42; }
+.looks button[aria-pressed=true] canvas { border-color: #A81863; }
+.when > span:first-child { min-width: 36px; }
+
+.card { height: 196px; }
+.card .pic canvas { aspect-ratio: 5 / 2; }
+.cardhead label.set input { border: 2px solid #A81863; font-weight: 600; }
+
+.change .field input { height: 44px; padding: 0 10px; border: 1px solid #8FA9B3; border-radius: 6px; background: #FFFFFF; font-weight: 400; user-select: text; }
+.faces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.faces .pick { min-height: 52px; font-size: 18px; }
+.ends { display: flex; justify-content: flex-end; align-items: center; gap: 22px; }
+.change.wide { width: min(1100px, 94vw); }
+.pickhead { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.looking { flex: 0 1 340px; height: 44px; padding: 0 14px; border: 1px solid #8FA9B3; border-radius: 6px; }
+.leaves { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-content: start; gap: 16px; height: min(60vh, 620px); margin: 0 -6px; padding: 6px; overflow-y: auto; }
+.leaf { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font-weight: 600; }
+.leaf canvas { border: 3px solid #C6D5DB; border-radius: 4px; background: #FFFFFF; }
+.leaf:hover canvas { border-color: #5E7B87; }
+.leaf[aria-pressed=true] canvas { border-color: #A81863; }
+.leaf[aria-pressed=true] span { color: #A81863; }
+@media (max-height: 790px) { .card { height: 170px; } }

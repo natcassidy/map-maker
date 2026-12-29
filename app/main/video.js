@@ -1,4 +1,4 @@
-/* Make video. Hidden windows draw the clip frame by frame and hand it to ffmpeg (see video/draw.js), so the app stays usable.
+/* Make video, for both apps. Hidden windows draw the clip frame by frame and hand it to ffmpeg (see video/draw.js), so the app stays usable.
    The file is made in a private folder and moved to Movies only when it is finished. */
 import { BrowserWindow, ipcMain, MessageChannelMain, powerSaveBlocker } from 'electron';
 import fs from 'node:fs';

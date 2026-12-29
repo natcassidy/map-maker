@@ -10,3 +10,6 @@ prototype/test-screens/
 # the app: built interface, packaged app
 /app/dist/
 /app/release/
+# the quotes app, the same
+/quotes/dist/
+/quotes/release/

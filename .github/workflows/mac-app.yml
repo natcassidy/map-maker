@@ -1,9 +1,9 @@
 name: Mac app
-# Makes the app file for the owner's own Mac (macOS 26), checks that it opens, and keeps it to download for 30 days. Nothing else: the tests are run before a change is pushed, not here.
+# Makes both app files (the map app and the quotes app) for the owner's own Mac (macOS 26), checks that the map app opens, and keeps them to download for 30 days. Nothing else: the tests are run before a change is pushed, not here.
 on:
   push:
     branches: [main]
-    paths: ['app/**', 'engine/**', '.github/workflows/mac-app.yml']
+    paths: ['app/**', 'engine/**', 'quotes/**', '.github/workflows/mac-app.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,3 +31,6 @@ jobs:
           kill $app
       - uses: actions/upload-artifact@v4
         with: { name: Meridian for Mac, path: app/release/Meridian.dmg, retention-days: 30, if-no-files-found: error }
+      - run: npm run package:quotes
+      - uses: actions/upload-artifact@v4
+        with: { name: Excerpt for Mac, path: quotes/release/Excerpt.dmg, retention-days: 30, if-no-files-found: error }

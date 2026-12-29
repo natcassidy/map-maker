@@ -1,0 +1,9 @@
+{
+  "name": "excerpt",
+  "productName": "Excerpt",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Makes clips of quoted words on a page, for videos",
+  "type": "module",
+  "main": "dist/main.js"
+}
