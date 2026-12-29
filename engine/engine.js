@@ -248,7 +248,7 @@
     var cam = M.cam, k = M.k, big = null, cx = mx(cam.lon), cy = my(cam.lat), z = 19, t = EN[key].toUpperCase(), w = ruler(t, z) + .14 * z * (t.length - 1), best = null;
     var own = landOf(key, cam); PLACE[key].rings.forEach(function (r) {
       var s = 2 * Math.PI * Math.round((cx - (r.b[0] + r.b[2]) / 2) / 2 / Math.PI), b = [Math.max(0, 640 + (r.b[0] + s - cx) * k), Math.max(0, 360 + (r.b[1] - cy) * k), Math.min(1280, 640 + (r.b[2] + s - cx) * k), Math.min(720, 360 + (r.b[3] - cy) * k)]; if (b[2] < b[0] || b[3] < b[1]) return;
-      b.a = (b[2] - b[0]) * (b[3] - b[1]); if (!big || b.a > big.a) big = b;
+      b.a = (b[2] - b[0]) * (b[3] - b[1]); b.seen = b.a / Math.max(1e-9, (r.b[2] - r.b[0]) * (r.b[3] - r.b[1]) * k * k); if (!big || b.a > big.a) big = b;
     });
     if (!big) return null; var mX = (big[0] + big[2]) / 2, mY = (big[1] + big[3]) / 2, rx = Math.max(9, (big[2] - big[0]) / 2) + 12, ry = Math.max(9, (big[3] - big[1]) / 2) + 10;
     [[1, 0], [-1, 0], [0, -1], [0, 1], [.8, -.8], [.8, .8], [-.8, -.8], [-.8, .8]].forEach(function (q, n) {
@@ -258,6 +258,7 @@
       var c = [Math.floor((x - w / 2) / CELL), Math.floor((y - z / 2) / CELL), Math.ceil((x + w / 2) / CELL), Math.ceil((y + z / 2) / CELL)], all = (c[2] - c[0]) * (c[3] - c[1]), bad = within(M.full, c[0], c[1], c[2], c[3]);
       keys.forEach(function (o) { bad += within(landOf(o, cam), c[0], c[1], c[2], c[3]) * (o === key ? .5 : 1); }); M.beside.forEach(function (r) { if (r[0] < c[2] && r[2] > c[0] && r[1] < c[3] && r[3] > c[1]) bad += all; });
       var on = 0; if (bad / all < .4) [-.45, -.2, .1, .45].forEach(function (f) { if (onLand(cx + (x + f * w - 640) / k, cy + (y - 360) / k)) on++; }); /* rather over the sea than over a neighbour, or it seems to be the neighbour's name */
+      if (on && big.seen < .35) return; /* and never over a neighbour when only a corner of the country is in the picture */
       bad = bad / all + n * .02 + on * .04; if (bad < .5 && (!best || bad < best.bad)) best = { bad: bad, x: x, y: y, c: c };
     });
     if (!best) return null; M.beside.push(best.c); return toMap(M, best.x, best.y, { z: z, beside: true });
@@ -680,28 +681,46 @@
   function travel(prev, s, o, lt) {
     var from = drift(prev.cam, prev.secs, prev.still), p = lt / o.travel;
     if (!o.follow) return mixCam(from, s.cam, lerp(push(p), glide(p), clamp((o.travel - MOVE) / 2)));
-    return (o.way = o.way || chase(from, s, o.travel))(p);
+    return ride(prev, s, o).cam(p);
   }
-  /* The camera follows a route. It is one move from the view before to the view of this shot, and it leans towards the front of the route only as far as it must to keep that in sight.
+  function followed(s) { return s.marks.filter(function (m) { return m.kind === 'line' && m.follow; })[0]; }
+  function partway(C, m, i) { return i <= 0 ? 0 : i >= m.pts.length - 1 ? 1 : C.L[i * FINE] / C.len; } /* how much of the route lies before its stop i */
+  /* The camera follows a route, and the maker may have set the view at some of its stops (`views`, one place for each point). Then it goes from view to view, and the front of the route arrives at each stop together with it.
+     Without any that is a single leg. The view at the last stop is the view of the shot itself.
+     Answers cam(p), run(p) = how much of the route is drawn, tilt(p), and at(i) = when it is at stop i. p goes from 0 to 1 over the whole move */
+  function ride(prev, s, o) {
+    if (o.ride) return o.ride; var m = followed(s), C = curve(m), z = m.pts.length - 1, a = { cam: drift(prev.cam, prev.secs, prev.still), f: 0, tilt: prev.still ? 0 : tiltFor(prev.cam.deg) }, legs = [], sum = 0;
+    function to(cam, f, i) { var b = { cam: cam, f: f, tilt: s.still ? 0 : tiltFor(cam.deg) }, big = Math.max(a.cam.deg, cam.deg), w = .35 + .8 * (f - a.f) + .5 * Math.min(2.5, Math.abs(Math.log(cam.deg / a.cam.deg)) / 1.4 + Math.hypot(mx(cam.lon) - mx(a.cam.lon), my(cam.lat) - my(a.cam.lat)) / D / big * 1.5); legs.push({ a: a, b: b, i: i, w: w }); sum += w; a = b; }
+    (m.views || []).forEach(function (v, i) { if (v && i < z) to(v, partway(C, m, i), i); }); to(s.cam, 1, z);
+    var t = 0; legs.forEach(function (g) { g.from = t; t += g.w / sum; g.to = t; g.cam = chase(g.a.cam, g.b.cam, C, o.travel * g.w / sum, g.a.f, g.b.f); }); legs[legs.length - 1].to = 1;
+    function on(p) { p = clamp(p); var j = 0; while (j < legs.length - 1 && p >= legs[j].to) j++; var g = legs[j]; return { g: g, u: clamp((p - g.from) / (g.to - g.from)) }; }
+    var run = function (p) { var q = on(p); return lerp(q.g.a.f, q.g.b.f, soft(q.u)); };
+    return o.ride = { legs: legs.length, calm: sum * 1.9, run: run, cam: function (p) { var q = on(p); return q.g.cam(q.u); }, tilt: function (p) { var q = on(p); return lerp(q.g.a.tilt, q.g.b.tilt, soft(q.u)); },
+      at: function (i) { for (var j = 0; j < legs.length; j++) if (legs[j].i === i) return legs[j].to; var f = partway(C, m, i), x = 0, y = 1; if (!f) return 0; for (j = 0; j < 30; j++) { var h = (x + y) / 2; if (run(h) < f) x = h; else y = h; } return y; } };
+  }
+  function passes(shots, n) { /* for each point of the route that shot n follows: [seconds from the start of the shot, the view then]. `calm`: how long the shot should be for all its views, in seconds */
+    var s = shots[n], prev = shots[n - 1], m = prev && followed(s); if (!m) return null; var o = plan(shots)[n], r = ride(prev, s, o), w = o.m[s.marks.indexOf(m)], list = m.pts.map(function (_, i) { var p = r.at(i); if (r.legs === 1 && p > 0 && p < 1) p = (w[0] + p * w[1]) / o.travel; /* without views the line starts a moment after the camera */ return [p * o.travel, p >= 1 ? s.cam : r.cam(p)]; }); list.calm = r.calm; return list;
+  }
+  /* One leg of it: a single move from one view to the next, and it leans towards the front of the route only as far as it must to keep that in sight.
      It used to go to the start of the route first, wait, and then rush to the last view: three moves in one, which looked out of control in a short shot. */
   function off(cam, q) { var u = 1 / (cam.deg * D); return Math.max(Math.abs(q.x - mx(cam.lon)) * u / .36, Math.abs(q.y - my(cam.lat)) * u / .19); } /* over 1: too near the edge of the frame, or outside it */
-  function chase(from, s, secs) {
-    var C = curve(s.marks.filter(function (m) { return m.kind === 'line' && m.follow; })[0]), to = s.cam, dir = Math.sign(C.p[C.p.length - 1][0] - C.p[0][0]) || 1, r = to.deg / from.deg, near = off(from, along(C, 0)) < 1, rise = near ? Math.min(.5, Math.max(.3, 1.6 / secs)) : .5;
-    var ahead = function (p) { var x = 0, y = 0, n = 0; for (var i = -4; i <= 4; i++) { var g = 5 - Math.abs(i), q = along(C, soft(p + i * .035)); x += q.x * g; y += q.y * g; n += g; } return { x: x / n, y: y / n }; }; /* cuts the corners of a winding route, so that the picture does not swing about */
+  function chase(from, to, C, secs, f0, f1) {
+    var front = function (p) { return along(C, lerp(f0, f1, soft(p))); }, dir = Math.sign(C.p[C.p.length - 1][0] - C.p[0][0]) || 1, r = to.deg / from.deg, near = off(from, front(0)) < 1, rise = near ? Math.min(.5, Math.max(.3, 1.6 / secs)) : .5;
+    var ahead = function (p) { var x = 0, y = 0, n = 0; for (var i = -4; i <= 4; i++) { var g = 5 - Math.abs(i), q = front(p + i * .035); x += q.x * g; y += q.y * g; n += g; } return { x: x / n, y: y / n }; }; /* cuts the corners of a winding route, so that the picture does not swing about */
     var at = function (p, k) {
       var c = mixCam(from, to, soft(r > 1 ? Math.pow(p, 1.7) : p)), q = ahead(p), w = k * soft(p / rise) * (1 - soft((p - .5) / .5)); /* out: stays close for a while. In: as steady as any other zoom */
       return { lon: lerp(c.lon, q.x / D + dir * c.deg * .1, w), lat: ilat(lerp(my(c.lat), q.y, w)), deg: c.deg };
     };
     var k = .5 * (1 - soft(Math.abs(Math.log(r)) / Math.log(2))), j, n; /* a camera that hardly zooms still goes along a little */
-    for (n = 0; n < 20 && k < 1; n++) { for (j = 1; j < 40; j++) if ((near || j > 14) && off(at(j / 40, k), along(C, soft(j / 40))) > 1) break; if (j === 40) break; k += .05; }
+    for (n = 0; n < 20 && k < 1; n++) { for (j = 1; j < 40; j++) if ((near || j > 14) && off(at(j / 40, k), front(j / 40)) > 1) break; if (j === 40) break; k += .05; }
     return function (p) { var a = at(p, Math.min(1, k)); return { lon: a.lon, lat: a.lat, deg: a.deg }; };
   }
   function frame(shots, t, look, opt) {
     var borders = opt && opt.borders; use(borders); var P = plan(shots), i = 0, tt = Math.max(0, t); while (i < shots.length - 1 && tt >= P[i].t0 + P[i].secs) i++;
     var s = shots[i], o = P[i], lt = tt - o.t0, cam, prev = i ? shots[i - 1] : null, tb = s.still ? 0 : tiltFor(s.cam.deg), tl = tb;
-    if (prev && lt < o.travel) { cam = travel(prev, s, o, lt); tl = lerp(prev.still ? 0 : tiltFor(prev.cam.deg), tb, soft(lt / o.travel)); } else cam = drift(s.cam, lt - o.travel, s.still);
+    if (prev && lt < o.travel) { cam = travel(prev, s, o, lt); tl = o.follow ? ride(prev, s, o).tilt(lt / o.travel) : lerp(prev.still ? 0 : tiltFor(prev.cam.deg), tb, soft(lt / o.travel)); } else cam = drift(s.cam, lt - o.travel, s.still);
     cam = { lon: cam.lon, lat: cam.lat, deg: opt && opt.small ? Math.min(150, cam.deg * 1.55) : cam.deg, tilt: tl };
-    var marks = []; shots.forEach(function (z, a) { if (a > i + 1) return; z.marks.forEach(function (m, b) { var fade; if (typeof m.until === 'number' && i >= m.until) { fade = i > m.until ? 0 : 1 - soft((tt - P[i].t0) / FADE); if (fade <= 0) return; } var w = P[a].m[b], pr = clamp((tt - P[a].t0 - w[0]) / w[1]); var pre; if (m.kind === 'line') { pr = soft(pr); pre = clamp((tt - P[a].t0 - w[0] + (timed(m) ? 0 : 1.1)) / .2); if (!pr && pre && (m.stops || m.names)) pr = 1e-6; } if (pr > 0) marks.push(Object.assign({}, m, { p: pr, pre: pre, home: z.cam, shot: a, fade: fade })); }); });
+    var marks = []; shots.forEach(function (z, a) { if (a > i + 1) return; z.marks.forEach(function (m, b) { var fade; if (typeof m.until === 'number' && i >= m.until) { fade = i > m.until ? 0 : 1 - soft((tt - P[i].t0) / FADE); if (fade <= 0) return; } var w = P[a].m[b], pr = clamp((tt - P[a].t0 - w[0]) / w[1]); var pre; if (m.kind === 'line') { pr = soft(pr); if (P[a].follow && m.follow && ride(shots[a - 1], z, P[a]).legs > 1) pr = P[a].ride.run((tt - P[a].t0) / P[a].travel); pre = clamp((tt - P[a].t0 - w[0] + (timed(m) ? 0 : 1.1)) / .2); if (!pr && pre && (m.stops || m.names)) pr = 1e-6; } if (pr > 0) marks.push(Object.assign({}, m, { p: pr, pre: pre, home: z.cam, shot: a, fade: fade })); }); });
     var mine = quiet(shots, i), names = mine.map(function (n) { return [n, i === 0 ? 1 : soft((lt - o.travel * .7) / (o.travel * .4 || 1)), s.cam, i]; });
     if (prev && lt < o.travel) quiet(shots, i - 1).forEach(function (n) { var a = placeName(shots, i - 1, n, 1), b = mine.includes(n) && placeName(shots, i, n, 1); if (a && b && a.lon === b.lon && a.lat === b.lat) names = names.map(function (q) { return q[0] === n ? [n, 1, s.cam, i] : q; }); else names.push([n, 1 - soft(lt / (o.travel * .3)), prev.cam, i - 1]); });
     return { look: look, borders: borders, cam: cam, marks: marks, names: names, t: t, shot: i, local: clamp(lt / o.secs), clear: opt && opt.clear, small: opt && opt.small, exact: opt && opt.exact, at: function (key, a, faint) { return placeName(shots, a, key, faint); },
@@ -721,7 +740,7 @@
   function trace(cv, cam, m) { var V = view(cv, cam); return curve(byCamera(m, cam.lon)).p.map(function (q) { return V.proj(q[0], q[1]); }); }
   /* load the letters a clip uses, before the first frame */
   function fonts(shots) { var t = 'EGYPT Suez ' + Object.keys(EN).map(function (k) { return EN[k]; }).join('') + JSON.stringify(shots || '', function (k, v) { return k === 'img' ? undefined : v; }); NATURE.forEach(function (r) { t += r[0]; }); return document.fonts ? Promise.all(['600', '700'].map(function (w) { return document.fonts.load(w + ' 20px Montserrat', t + t.toUpperCase()); })).then(function () { STOPS = {}; SHOTS = new WeakMap(); }) : Promise.resolve(); }
-  window.MapCore = { load: load, loadStates: loadStates, ready: readyFor, icons: ICONS, motion: motion, wide: wide, widest: widest, fitPts: fitPts, trace: trace, render: render, frame: frame, plan: plan, total: total, hit: hit, outline: outline, fit: fit, fitBox: fitBox, center: center, use: use, disputes: disputes, reach: reach, quiet: quiet, looks: LOOKS, names: EN, places: PLACE, tiltFor: tiltFor, fonts: fonts, chip: function () { return GL && GL.g; },
+  window.MapCore = { load: load, loadStates: loadStates, ready: readyFor, icons: ICONS, motion: motion, wide: wide, widest: widest, fitPts: fitPts, trace: trace, render: render, frame: frame, plan: plan, passes: passes, total: total, hit: hit, outline: outline, fit: fit, fitBox: fitBox, center: center, use: use, disputes: disputes, reach: reach, quiet: quiet, looks: LOOKS, names: EN, places: PLACE, tiltFor: tiltFor, fonts: fonts, chip: function () { return GL && GL.g; },
     project: function (cv, cam, lo, la) { return view(cv, cam).proj(mx(lo), my(la)); }, back: function (cv, cam, x, y) { return view(cv, cam).back(x, y); },
     get nature() { return NATURE; }, whenReady: function (f) { waiting.push(f); return function () { waiting = waiting.filter(function (g) { return g !== f; }); }; } };
 })();

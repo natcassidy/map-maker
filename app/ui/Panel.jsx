@@ -1,7 +1,7 @@
 /* The right-hand side: whatever can be set for the thing that is picked, and nothing else. */
 import { Art, Cross, LABELS, Line, TOOLS } from './icons.jsx';
 import { PlaceInput } from './PlaceInput.jsx';
-import { clock, seconds, STYLES, timed } from './maps.js';
+import { clock, seconds, STYLES, timed, viewsOf } from './maps.js';
 import { Claims } from './Borders.jsx';
 import { useState } from 'react';
 
@@ -79,13 +79,23 @@ function Route({ ed, m }) {
       <PlaceInput data-map="" label={i === 0 ? 'Where it starts' : i === z ? 'Where it ends' : 'Stop'} hint={end ? 'Type a city or a name' : 'Name this stop'} value={name} kinds="city" auto={end} box={i === S.pt ? ed.r('stopIn') : undefined} onText={(v) => ed.nameStop(i, v)} onPick={(p) => ed.moveStop(i, p)} onFocus={() => { if (S.pt !== i) ed.setState({ pt: i }); }} maxLength={32} />
       {z > 1 && <button type="button" className="drop" aria-label={'Remove ' + (name || 'this point')} title="Remove" onClick={() => ed.dropPoint(i)}><Cross /></button>}
     </div>)}<p className="note">Drag the line to bend it. Drag a dot to move it. Click a dot to name it as a stop.</p></div>
+    {m.follow && ed.own() > 0 && <Views ed={ed} m={m} own={ed.own()} />}
     <div className="group"><span className="head">What travels along it</span><div className="riders">{['none', 'ship', 'plane', 'train', 'car', 'person'].map((k) => { const n = k === 'none' ? 'Just the line' : ed.C.icons[k].n; return <Pick key={k} on={(m.rider || 'none') === k} aria-label={n} title={n} onClick={() => ed.setRider(k)}><Art k={k} size={24} /></Pick>; })}</div></div>
   </>);
 }
 
+/* How close the camera is at each stop of a route it follows */
+function Views({ ed, m, own }) {
+  const z = m.pts.length - 1, s = ed.state.shots[own], v = viewsOf(m), at = ed.looking(), rows = v.map((x, i) => ({ i, mine: i < z && !!x, name: (m.names || [])[i] || (i === 0 ? 'Start' : i === z ? 'End' : '') })).filter((r) => r.name || r.mine), P = ed.passes(), calm = v.some(Boolean) && P ? Math.ceil(P.calm * 2) / 2 : 0;
+  return (<div className="group"><span className="head">Zoom at each stop</span>
+    <div className="views">{rows.map((r) => <div key={r.i}><Pick on={at && at.i === r.i} aria-label={'Set the zoom at ' + (r.name || 'this stop')} onClick={() => ed.lookAt(r.i)}><span>{r.name || 'Stop'}</span><small>{r.mine ? 'Your zoom' : r.i === z ? 'End of the shot' : 'Automatic'}</small></Pick>{r.mine && <button type="button" className="drop" aria-label={'Automatic zoom at ' + (r.name || 'this stop')} title="Back to automatic" onClick={() => ed.dropView(r.i)}><Cross /></button>}</div>)}</div>
+    <p className="note">{calm > s.secs + .4 ? `That is a lot of zooming for ${+s.secs.toFixed(1)} seconds. About ${calm} looks calmer.` : 'Pick a stop, then zoom and drag the map.'}</p></div>);
+}
+
 function Shot({ ed }) {
-  const S = ed.state, s = S.shots[S.sel], last = S.shots.length - 1;
+  const S = ed.state, s = S.shots[S.sel], last = S.shots.length - 1, way = S.sel > 0 && s.marks.find((m) => m.kind === 'line' && m.follow);
   return (<>
+    {way && <div className="group"><p className="note">The camera follows the route in this shot.</p><button type="button" className="pick" onClick={() => ed.pickShot(S.sel, way.id)}>Set the zoom at each stop</button></div>}
     <Tick checked={!!s.still} onChange={(e) => ed.shotSet({ still: e.target.checked || undefined })}>Flat and still<small>Stops the gentle drift and tilt.</small></Tick>
     <Tick checked={!!(s.names && s.names.length)} onChange={(e) => ed.shotSet({ names: e.target.checked ? 'auto' : [] })}>Names of countries<small>Small, wherever there is room.</small></Tick>
     <Tick checked={!!s.seas} onChange={(e) => ed.shotSet({ seas: e.target.checked || undefined })}>Names of seas</Tick>

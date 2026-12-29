@@ -149,6 +149,11 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .pick:hover { border-color: #5E7B87; }
 .pick[aria-pressed=true] { border-color: #A81863; }
 .group { display: flex; flex-direction: column; gap: 6px; }
+.views { display: flex; flex-direction: column; gap: 6px; }
+.views div { display: flex; align-items: center; gap: 4px; }
+.views .pick { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 4px 12px; text-align: left; }
+.views .pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.views small { flex: none; font-size: 14px; color: #48626E; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pair .pick { min-height: 48px; }
 .icons { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }

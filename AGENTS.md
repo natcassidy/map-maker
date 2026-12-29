@@ -95,6 +95,7 @@ Do not reopen these without asking the owner.
 - **Each thing may have one typed time,** "Appears at 5.5 seconds", to match a voiceover. The owner agreed to this on 28 December 2026. It is one number, not the start of a timeline: do not add an end time, a duration or a second one.
 - **Five visible tools:** Move, Highlight, Route, Marker, Label. Clicking the map with Move opens a short menu offering the same things.
 - **Moving the map never changes the clip by itself.** The app offers "Pan to here" (or "Zoom in to here"), "Change this shot" and "Go back". Play and Make video would leave the new view out, so they ask first (an agent added that, because the owner lost a zoom that way twice; the owner has not commented on it).
+- **Each stop of a route may have a view of its own,** when the camera follows that route: "Zoom at each stop". The owner asked for finer control of the zoom at each step on 28 December 2026. It is one view for each named stop, and the app works out the time between them. It is not the start of keyframes.
 - **The dashed arrow that shows where the camera will go stays.** The owner asked what it was, and said to leave it.
 - **The camera is never completely still.** It drifts gently, and tilts when close in. There are no sliders for this, only "Flat and still" on each shot.
 - **Paper texture and folds belong to the map,** so they move and scale with it. They must never stick to the screen.
@@ -118,7 +119,7 @@ Out of scope for this version: Windows, mobile, a web version, accounts, vertica
     seas: true,                            // names on the water
     marks: [
       { id, kind: 'hl',    keys: [countryKey], color },
-      { id, kind: 'line',  pts: [[lon, lat]], names: [stopName or ''], rider, follow, dash, straight, color },
+      { id, kind: 'line',  pts: [[lon, lat]], names: [stopName or ''], views: [{ lon, lat, deg } or null], rider, follow, dash, straight, color },
       { id, kind: 'icon',  icon, img, text, lon, lat, size, color },
       { id, kind: 'point', style: 'label' | 'circle' | 'arrow', text, lon, lat, rx, ry, color }
     ]
@@ -132,9 +133,11 @@ Every mark also has:
 - `until`: the number of the shot that removes it. Missing means it stays to the end. When shots are added, moved or deleted, `followShots` in `ui/maps.js` keeps it on the same shot.
 - `at`: a typed time, in seconds **from the start of its shot**. The screen shows seconds of the clip. It wins over `when`. A route the camera follows ignores it.
 
+`views` has one place for each point of a route. It counts only while the camera follows the route, and never for the last point: there the camera is at the `cam` of the shot. Whoever adds, moves or removes a point does the same to `views` (`viewsOf`, `setViews`, `carryView` in `ui/maps.js`).
+
 If `color` is missing, the look's default colour is used. `img` is the user's own picture: a 512 x 512 copy, written into the map file itself.
 
-On disk each map is `Maps/<id>.json`: the fields above, plus `format: 2`, `id`, `changed` (a date) and, for the four samples, `example: true`. If you change the format, raise the number and keep reading the old one. Format 1 had no `borders`, `set`, `seas`, `at` or `'auto'`, and is read as it is.
+On disk each map is `Maps/<id>.json`: the fields above, plus `format: 3`, `id`, `changed` (a date) and, for the four samples, `example: true`. If you change the format, raise the number and keep reading the old one. Format 1 had no `borders`, `set`, `seas`, `at` or `'auto'`, format 2 no `views`. Both are read as they are.
 
 ## The app
 
@@ -206,14 +209,14 @@ Things that will catch you out:
 - **Check the 4K file too, not only 1080p.** 4K uses sharper mountains, so it can fail where 1080p passes. That has happened.
 - **Chromium moves perfectly level or upright lines in hops of about a fifth of a pixel.** Slow drifts show this on straight desert borders if you measure it, not if you look. Drawing at double size and shrinking would cure it.
 - **Mark sizes scale from a 1280-pixel-wide frame.** Do not hard-code pixel sizes.
-- **A camera that follows a route makes one smooth move** (`chase`), from the view before to the view of its shot. It leans towards the front of the route only as far as it must to keep that in sight. It used to go to the start of the route, wait, and rush to the last view, which the owner called "out of control". `test/camera.mjs` measures jolts and counts separate moves.
+- **A camera that follows a route makes one smooth move** (`chase`), from the view before to the view of its shot. It leans towards the front of the route only as far as it must to keep that in sight. It used to go to the start of the route, wait, and rush to the last view, which the owner called "out of control". `test/camera.mjs` measures jolts and counts separate moves. With `views` it is one such move from each view to the next (`ride`), the front of the route arrives at a stop together with the camera, and waits at the start if that has a view. `passes(shots, n)` says when the route is at each point, and `calm` how long the shot should be.
 - **A route is 128 short straight pieces between each two points** (`FINE`). With 16, corners showed when the camera came close to a long route. If you need to know which stretch a piece belongs to, work it out from the length of `trace`, not from the number.
 - **Hand-drawn circles and arrows change shape 12 times a second,** on purpose.
 - **Things fade out over half a second** (`FADE`) after the shot that removes them starts. While that lasts, `render` draws the frame twice, with and without them, and mixes the two. That is right for see-through too.
 - **Disputed land is cut out of its country in the data,** as pieces that share their borders with it. `settle` joins them to whoever gets them, so no line shows inside.
 - **Names stay put on the map.** Their place is worked out from the shot's resting camera, never from the moving one, and all names of a shot at once in a fixed order (`plot`). Otherwise two drawing windows could disagree, and names would flicker in the video.
 - **The name of a highlighted country stays where it was first written while it can be read there.** After a big zoom out, or when the camera leaves it behind, it fades and comes back in the best place of the new shot (`stands`).
-- **Names of highlighted countries look for room:** inside the country on one line, on two, or on its side; else beside it, rather over the sea than over a neighbour. They keep clear of routes, markers and words, also of those in later shots. The quiet background names are left out if there is no free spot.
+- **Names of highlighted countries look for room:** inside the country on one line, on two, or on its side; else beside it, rather over the sea than over a neighbour, and never over a neighbour when only a corner of the country is in the picture. They keep clear of routes, markers and words, also of those in later shots. The quiet background names are left out if there is no free spot.
 - **Countries a few pixels wide are lit up as a dot,** such as Vatican City.
 - **The darker edge of the frame lies under names and marks,** so that they stay easy to read, and look the same in the see-through video.
 

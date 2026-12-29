@@ -9,6 +9,10 @@ export const newMapId = () => 'map-' + new Date().toISOString().slice(0, 10) + '
 export const copyShots = (s) => s.map((x) => ({ ...x, cam: { ...x.cam }, marks: x.marks.map((m) => ({ ...m })) }));
 export const alter = (shots, id, f) => shots.map((s) => (s.marks.some((m) => m.id === id) ? { ...s, marks: s.marks.map((m) => { if (m.id !== id) return m; const x = { ...m }; f(x); return x; }) } : s));
 export const routeName = (m) => { const n = m.names || [], a = n[0], b = n[n.length - 1]; return b ? 'Route to ' + b : a ? 'Route from ' + a : 'Route'; };
+/* The views the maker set at stops of a route: one place for each point, empty where the app chooses. Never changed in place, because Undo keeps the old one */
+export const viewsOf = (m) => m.pts.map((_, i) => (m.views || [])[i] || null);
+export const setViews = (m, v) => { if (v.some(Boolean)) m.views = v; else delete m.views; };
+export const carryView = (m, i, from, to) => { if (m.views && m.views[i]) setViews(m, viewsOf(m).map((v, j) => (j === i ? { ...v, lon: v.lon + to[0] - from[0], lat: Math.max(-62, Math.min(76, v.lat + to[1] - from[1])) } : v))); }; /* a stop that moves takes its view along */
 export const hlName = (keys) => (keys.length > 1 ? 'Highlight ' + keys.length + (keys.every((k) => (C().places[k] || {}).state) ? ' states' : keys.some((k) => (C().places[k] || {}).state) ? ' places' : ' countries') : 'Highlight ' + (C().names[keys[0]] || ''));
 export const STYLES = { label: 'Label', circle: 'Circle', arrow: 'Arrow' };
 
@@ -20,7 +24,7 @@ export const seconds = (text) => Math.round(parseFloat(String(text).replace(',',
 
 /* the shortest a shot can be and still look good */
 export const shortest = (s, i) => {
-  const lead = i ? (s.marks.some((m) => m.follow) ? 2.4 : 1.5) : .2, tail = i ? .4 : 0; let t = lead, most = Math.max(i ? 1.5 : .8, lead + tail);
+  const lead = i ? (s.marks.some((m) => m.follow) ? 2.4 + s.marks.reduce((a, m) => a + (m.follow && m.views ? m.views.filter(Boolean).length : 0), 0) : 1.5) : .2, tail = i ? .4 : 0; let t = lead, most = Math.max(i ? 1.5 : .8, lead + tail);
   s.marks.forEach((m) => { if (timed(m)) { most = Math.max(most, m.at + .5); t = Math.max(lead, m.at + .5); } else { t += m.when === 'moving' ? .3 : { hl: 1, line: 1.6, point: .8, icon: .6 }[m.kind]; most = Math.max(most, t + tail); } }); return most;
 };
 /* Gives the shots new lengths. A thing with a typed time stays at that moment of the clip, as long as its shot is still on then; if not, it moves along with its shot. Changes the shots it is given */
@@ -124,7 +128,7 @@ export function swap(map, from, to) {
         for (let q2 = i + step; q2 !== j; q2 += step) { const v = [was[q2][0] - p[0], was[q2][1] - p[1]]; pts[q2] = [p[0] + v[0] * c - v[1] * s, limit(p[1] + v[0] * s + v[1] * c, -170, 170)]; }
       });
     });
-    const x = { ...m, pts: pts.map((q) => [q[0], down(q[1])]), names }; return { ...x, name: routeName(x) };
+    const x = { ...m, pts: pts.map((q) => [q[0], down(q[1])]), names }; m.pts.forEach((q, i) => carryView(x, i, q, x.pts[i])); return { ...x, name: routeName(x) };
   };
 
   /* what a shot is framed on: { x, y, wide } in degrees. wide is 0 for a single spot */

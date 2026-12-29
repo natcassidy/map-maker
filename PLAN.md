@@ -97,6 +97,7 @@ From the first time they used the app, on 28 December 2026, in their own words:
 | "It starts zoomed out again. Why is that? I should be able to adjust the zoom, right?" They had zoomed in and pressed Play, which threw the zoom away | Play and Make video ask first: "Keep this view in your clip?" The same zoom now also survives adding a marker, and dragging a stop of a route |
 | They did not understand the map page at all | They got a short video that shows how it works. **Nothing in the app explains it yet** |
 | "Why does the zoom on the route look so weird? It's out of control" | The camera that follows a route now makes one smooth move, about half as fast |
+| "It would be better to have more granular zoom controls for each step" | "Zoom at each stop": pick a stop of the route, zoom, "Keep this view". The shot gets longer if it needs to, unless its length was typed |
 
 ### Would a video editor use it? (28 December 2026)
 
