@@ -214,6 +214,7 @@ What the app does that the prototype did not. The owner has not commented on the
 
 | Path in `quotes/` | What it does |
 |---|---|
+| `engine/stuff.js` | What things are made of: crumpled paper, worn ink, marker strokes, the old papers under the page |
 | `engine/page.js` | Draws everything, as `window.PageCore`. Also puts itself in the place of `window.MapCore`, so the map app's exporter and small pictures work unchanged |
 | `ui/App.jsx` | The list of clips, saving, and pages that are dropped, pasted, chosen or typed |
 | `ui/Editor.jsx` | Everything that happens to an open clip. `Bar`, `Stage`, `Panel` and `Shots` only draw the pieces |
@@ -247,6 +248,12 @@ A clip is `Clips/<id>.json` in `~/Library/Application Support/Excerpt`, and its 
 
 `name`, `when`, `at` and `until` work as in a map.
 
+- **The look is meant to be that of Johnny Harris's videos,** as if real paper was filmed with a real camera. The owner said on 29 December 2026 that the first version did not look like that. `film` in `DESKS` (`page.js`) holds how much grain, light leak, contrast and dark corners each look has. **Clean has no `film`,** and is drawn as everything was before: smooth paper, a gliding camera, no grain. Only the camera angles are steeper than they were, in all four.
+- **Grain, blur, light leaks and dust are one WebGL step** (`lay` in `page.js`), the last one. It depends only on the time, so every window that draws a video gets the same picture. What goes by fast is smeared by comparing the camera with where it was a moment ago (`was`).
+- **The words that are marked are always sharp,** however shallow the focus: `keep` is worked out from them.
+- **The camera moves in every frame, paper only twelve times a second** (`TWOS`), and cutouts shift a hair six times a second. That is on purpose, like stop motion. "Flat and still" stops it.
+- **The old papers under the page belong to the desk,** so the see-through video leaves them out. They are chosen by the id of the first page (`pile` in `stuff.js`), so they are always the same for one clip.
+- **Drawing a frame takes about 2 seconds without a graphics chip,** three times as long as before. On a Mac the last step runs on its chip. Nobody has timed it there.
 - **Highlighting words adds a shot that moves in on them,** unless they can already be read well from where the camera is. "Stay where it is" puts the highlight into the shot before.
 - **The words of a PDF come from the PDF. Those of a picture are read with Tesseract** on this computer, in English, in the background after the page is shown. That takes a few seconds. Where it fails, a box can be drawn by hand (Option and drag).
 - **Tesseract must look for columns** (`tessedit_pageseg_mode` 3). Left alone, it reads two columns as one.

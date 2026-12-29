@@ -169,7 +169,9 @@ Works, and was tried on Linux: the app finds the main person or thing by itself;
 
 ### What stopped the owner
 
-Nothing reported yet.
+| What they said | What was done |
+|---|---|
+| "These don't look very similar to how it looks in Johnny Harris video" (29 December 2026, about the first video with a cutout) | The way everything is drawn was changed. Before, it was clean paper on an empty desk with a gliding camera. Now: crumpled paper with worn ink, old papers underneath, real marker ink, a soft pool of light instead of a box, a lens that blurs what is not in the middle, film grain and light leaks, a hand-held camera that whips across, and paper that is moved twelve times a second. New cutouts start in black and white. **The owner has not judged it yet.** No agent could watch his videos from here: it was done from written breakdowns of his style and from general knowledge. Ask the owner for two or three stills from a video they like, and compare side by side |
 
 ### Ideas for it, not promised
 

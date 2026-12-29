@@ -50,7 +50,7 @@ export class App extends Component {
   /* a photo to cut something out of: with the tool Cut out, or from the button on the first screen. Several are done one after another */
   wantsCut() { return this.cutNext || (this.editor && this.editor.state.tool === 'cut'); }
   cutPhotos(list) { this.cutNext = false; warm(); this.busy('Opening the photo…', async () => { const photos = []; for (const f of list) photos.push(await pictureFile(f, true)); this.queue = photos; this.nextPhoto(); }); }
-  nextPhoto() { const photo = (this.queue || []).shift(); this.setState({ cut: photo ? { photo, done: (o) => this.addCut({ ...photo, ...o }) } : null }); }
+  nextPhoto() { const photo = (this.queue || []).shift(); this.setState({ cut: photo ? { photo, done: (o) => this.addCut({ ...photo, tone: 'grey', ...o }) } : null }); }
   addCut(p) { if (this.editor) this.editor.addCut(p); else this.open(newClip(p), 'fresh'); setTimeout(() => this.nextPhoto(), 60); }
   bring(files) {
     const list = [...files]; if (!list.length) return; if (this.wantsCut() && !list.some(isPdf)) { this.cutPhotos(list); return; } this.cutNext = false; if (list.length === 1 && isPdf(list[0])) { this.busy('Opening the PDF…', async () => { const doc = await openPdf(list[0]), name = pageName(list[0].name); if (doc.numPages === 1) this.add([await pdfPage(doc, 1, name)]); else this.setState({ pdf: { doc, name } }); }); return; }
