@@ -1,7 +1,8 @@
 name: Mac app
-# Builds the app on real Apple Silicon Macs, tries the finished app there, and keeps it to download for 30 days. Free, because this repository is public.
+# Makes the app file for the owner's own Mac (macOS 26), checks that it opens, and keeps it to download for 30 days. Nothing else: the tests are run before a change is pushed, not here.
 on:
   push:
+    branches: [main]
     paths: ['app/**', 'engine/**', '.github/workflows/mac-app.yml']
   workflow_dispatch:
 permissions:
@@ -11,49 +12,22 @@ concurrency:
   cancel-in-progress: true
 jobs:
   mac:
-    strategy:
-      fail-fast: false
-      matrix: { os: [macos-15, macos-26] }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    runs-on: macos-26
+    timeout-minutes: 20
     defaults: { run: { working-directory: app } }
-    env:
-      MERIDIAN_APP: ${{ github.workspace }}/app/release/Meridian-darwin-arm64/Meridian.app/Contents/MacOS/Meridian
-      MERIDIAN_PICTURES: ${{ github.workspace }}/pictures
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - run: npm ci && npx install-electron
-      - name: Make the app
+      - run: npm run package
+      - name: Does it open?
+        env: { MERIDIAN_HOME: '${{ runner.temp }}/home' }
         run: |
-          uname -m; sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu
-          npm run package
-          codesign -dv release/Meridian-darwin-arm64/Meridian.app 2>&1 | head; ls -lh release/*.dmg; file release/Meridian-darwin-arm64/Meridian.app/Contents/Resources/ffmpeg
-      - name: Keep the app
-        uses: actions/upload-artifact@v4
-        with: { name: 'Meridian for Mac (${{ matrix.os }})', path: app/release/Meridian.dmg, retention-days: 30, if-no-files-found: error }
-      - name: Open it the way a new owner would
-        # From the disk image into Applications, marked as downloaded. Not registered with Apple, so the Mac is expected to refuse once.
-        # Nobody can click "Open Anyway" in System Settings here, so the mark is taken off by command instead. The clicks themselves are not tested.
-        env: { MERIDIAN_HOME: '${{ runner.temp }}/new-owner' }
-        run: |
-          at=$(mktemp -d); hdiutil attach release/Meridian.dmg -mountpoint "$at" -nobrowse -quiet; ls "$at"; ditto "$at/Meridian.app" /Applications/Meridian.app; hdiutil detach "$at" -quiet
-          codesign --verify --deep --strict --verbose=1 /Applications/Meridian.app
-          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;$(uuidgen)" /Applications/Meridian.app
-          spctl --assess --type execute --verbose=2 /Applications/Meridian.app && echo 'The Mac opens it at once.' || echo 'As expected: the Mac wants Open Anyway first.'
-          xattr -dr com.apple.quarantine /Applications/Meridian.app
-          open -n /Applications/Meridian.app --env MERIDIAN_HOME="$MERIDIAN_HOME"
+          release/Meridian-darwin-arm64/Meridian.app/Contents/MacOS/Meridian & app=$!
           for i in $(seq 1 60); do [ "$(ls "$MERIDIAN_HOME/Meridian/Maps" 2>/dev/null | grep -c '^example-[a-z0-9]*.json$')" = 4 ] && break; sleep 1; done
-          ls "$MERIDIAN_HOME/Meridian/Maps"; [ "$(ls "$MERIDIAN_HOME/Meridian/Maps" | grep -c '^example-[a-z0-9]*.json$')" = 4 ]
-          pgrep -f /Applications/Meridian.app/Contents/MacOS/Meridian; osascript -e 'quit app "Meridian"' || true
-          for i in $(seq 1 20); do pgrep -f /Applications/Meridian.app/Contents/MacOS/Meridian >/dev/null || break; sleep 1; done; pkill -f /Applications/Meridian.app || true
-      - name: Try the finished app
-        run: mkdir -p "$MERIDIAN_PICTURES"; npm test
-      - name: Make a 15 second video in 4K
-        if: ${{ !cancelled() }}
-        run: npm test -- big
-      - name: Keep the pictures
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with: { name: 'Pictures (${{ matrix.os }})', path: pictures, retention-days: 7 }
+          kill -0 $app
+          [ "$(ls "$MERIDIAN_HOME/Meridian/Maps" | grep -c '^example-[a-z0-9]*.json$')" = 4 ]
+          kill $app
+      - uses: actions/upload-artifact@v4
+        with: { name: Meridian for Mac, path: app/release/Meridian.dmg, retention-days: 30, if-no-files-found: error }

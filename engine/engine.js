@@ -680,8 +680,21 @@
   function travel(prev, s, o, lt) {
     var from = drift(prev.cam, prev.secs, prev.still), p = lt / o.travel;
     if (!o.follow) return mixCam(from, s.cam, lerp(push(p), glide(p), clamp((o.travel - MOVE) / 2)));
-    var ln = s.marks.filter(function (m) { return m.kind === 'line' && m.follow; })[0], e = soft(p), C = curve(ln), q = along(C, e), deg = from.deg * Math.pow(s.cam.deg / from.deg, soft(p * p)), dir = Math.sign(C.p[C.p.length - 1][0] - C.p[0][0]) || 1;
-    var wIn = soft(p / .22), wOut = soft((p - .5) / .5), fx = q.x / D + dir * deg * .1, fy = q.y; return { lon: lerp(lerp(from.lon, fx, wIn), s.cam.lon, wOut), lat: ilat(lerp(lerp(my(from.lat), fy, wIn), my(s.cam.lat), wOut)), deg: deg };
+    return (o.way = o.way || chase(from, s, o.travel))(p);
+  }
+  /* The camera follows a route. It is one move from the view before to the view of this shot, and it leans towards the front of the route only as far as it must to keep that in sight.
+     It used to go to the start of the route first, wait, and then rush to the last view: three moves in one, which looked out of control in a short shot. */
+  function off(cam, q) { var u = 1 / (cam.deg * D); return Math.max(Math.abs(q.x - mx(cam.lon)) * u / .36, Math.abs(q.y - my(cam.lat)) * u / .19); } /* over 1: too near the edge of the frame, or outside it */
+  function chase(from, s, secs) {
+    var C = curve(s.marks.filter(function (m) { return m.kind === 'line' && m.follow; })[0]), to = s.cam, dir = Math.sign(C.p[C.p.length - 1][0] - C.p[0][0]) || 1, r = to.deg / from.deg, near = off(from, along(C, 0)) < 1, rise = near ? Math.min(.5, Math.max(.3, 1.6 / secs)) : .5;
+    var ahead = function (p) { var x = 0, y = 0, n = 0; for (var i = -4; i <= 4; i++) { var g = 5 - Math.abs(i), q = along(C, soft(p + i * .035)); x += q.x * g; y += q.y * g; n += g; } return { x: x / n, y: y / n }; }; /* cuts the corners of a winding route, so that the picture does not swing about */
+    var at = function (p, k) {
+      var c = mixCam(from, to, soft(r > 1 ? Math.pow(p, 1.7) : p)), q = ahead(p), w = k * soft(p / rise) * (1 - soft((p - .5) / .5)); /* out: stays close for a while. In: as steady as any other zoom */
+      return { lon: lerp(c.lon, q.x / D + dir * c.deg * .1, w), lat: ilat(lerp(my(c.lat), q.y, w)), deg: c.deg };
+    };
+    var k = .5 * (1 - soft(Math.abs(Math.log(r)) / Math.log(2))), j, n; /* a camera that hardly zooms still goes along a little */
+    for (n = 0; n < 20 && k < 1; n++) { for (j = 1; j < 40; j++) if ((near || j > 14) && off(at(j / 40, k), along(C, soft(j / 40))) > 1) break; if (j === 40) break; k += .05; }
+    return function (p) { var a = at(p, Math.min(1, k)); return { lon: a.lon, lat: a.lat, deg: a.deg }; };
   }
   function frame(shots, t, look, opt) {
     var borders = opt && opt.borders; use(borders); var P = plan(shots), i = 0, tt = Math.max(0, t); while (i < shots.length - 1 && tt >= P[i].t0 + P[i].secs) i++;

@@ -128,7 +128,12 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .hint span { padding-right: 10px; }
 .hint button { pointer-events: auto; }
 .hint button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 4px; background: none; color: inherit; font-weight: 600; }
-.moves { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; padding: 4px; border-radius: 6px; background: #12303C; white-space: nowrap; }
+.moves { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 4px; border-radius: 6px; background: #12303C; white-space: nowrap; }
+.moves div { display: flex; justify-content: center; }
+.moves.keep { padding: 4px 8px 8px; box-shadow: 0 0 0 3px #FFFFFF, 0 10px 30px rgba(10, 24, 30, .5); animation: ask .28s ease-out; }
+.moves.keep p { margin: 0; padding: 10px 12px 8px; color: #FFFFFF; font-size: 17px; font-weight: 600; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .moves.keep { animation: none; } }
+@keyframes ask { from { transform: translateX(-50%) scale(.94); } 60% { transform: translateX(-50%) scale(1.03); } }
 .moves button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 4px; background: none; color: #FFFFFF; font-weight: 600; }
 .hint button.lit, .moves button.lit { background: #EDF4F5; color: #12303C; }
 .menu { position: absolute; width: 262px; padding: 6px; border-radius: 6px; background: #FFFFFF; box-shadow: 0 10px 30px rgba(10, 24, 30, .38); }

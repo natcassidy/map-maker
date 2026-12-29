@@ -14,16 +14,18 @@ Read this file, then `PLAN.md`. Do only the stage you were given, and stop at it
 
 **Reworked on 28 December 2026.** An agent looked at the app as a video editor would, and the owner said to rework the four worst problems: typed times, fading out, disputed borders, and names of seas and places. `PLAN.md` has the list, and what was found but not done.
 
-Decided on 28 December 2026: **no paid Apple account.** The owner uses the app only on their own Mac. So do not add signing, and do not ask again unless they want to give the app to other people. The Mac refuses each new version until "Open Anyway" is pressed in System Settings. Nobody has tried those clicks yet: the test takes the "downloaded" mark off with a command instead.
+Decided on 28 December 2026: **no paid Apple account.** The owner uses the app only on their own Mac. So do not add signing, and do not ask again unless they want to give the app to other people. The Mac refuses each new version until "Open Anyway" is pressed in System Settings. The owner has got past that: they were using the app on 28 December 2026.
 
 When a gate is passed, a decision is made or a stage ends, update this section and the table below in the same change.
 
 - Stage 1: on 28 December 2026 the owner said to go on to stage 2. They gave no notes on single clips.
-- Stage 2: on the same day they said to do the last stage. They did not report making the two clips, and gave no list of places where they hesitated. So task 3.1 had nothing to work from. Do not treat an agent's own trial as that list.
+- Task 3.1 now has something to work from: the owner used the app, and what stopped them is listed in `PLAN.md` under "What stopped the owner". Add to it when they report something.
+- Stage 2: on the same day they said to do the last stage. They did not report making the two clips, and gave no list of places where they hesitated. Do not treat an agent's own trial as that list.
 - **The app is in `app/`,** on top of `engine/`. See "The app" below. `prototype/` is kept untouched, as a reference. Do not fix things in it.
 - To run it: `cd app && npm ci && npx install-electron && npm start`
 - To test it: `npm test`. The suites run side by side, and in a pretend screen where there is none.
-- To get the finished Mac app: GitHub builds and tests it on real Apple Silicon Macs after every push (Actions, "Mac app"), and keeps `Meridian.dmg` for 30 days. If a job is cancelled after 15 minutes without a single step, GitHub had no free Mac: that says nothing about the app, so run it again. The version of 28 December 2026 (0.4.0) has passed on macOS 15. Stage 3 before it passed on macOS 26.
+- **Only the owner's own Mac matters:** Apple Silicon, macOS 26 (they had 26.7.3 on 28 December 2026). The owner said on the same day that too much time went into GitHub checks and into keeping the app working elsewhere. So do not test on, or make room for, other Macs or systems, and do not add checks to GitHub.
+- To get the finished Mac app: GitHub makes `Meridian.dmg` after a change to the app reaches `main`, or when "Run workflow" is pressed (Actions, "Mac app"), and keeps it for 30 days. It only checks that the app opens. The tests are run here, before you push. If GitHub finds no free Mac, run it once more, later, and do not wait for it.
 - After changing the engine, the data or the exporter, run `python3 tools/check_geo.py`, export at least one clip that zooms and one that pans, run `tools/check_clip.py` on both (`python3 tools/check_clip.py clips/1-egypt.json out/1-egypt-1080p24.mp4`), and look at frames at full size. If you touched marks or the camera, also export one with `--clear` and run `tools/check_see_through.py whole.mp4 clear.mov`.
 - To see a test clip without the app: `python3 tools/export.py --serve`, then http://127.0.0.1:8140/engine/?clip=1-egypt
 
@@ -43,7 +45,7 @@ When easy and powerful conflict, easy wins.
 |---|---|
 | `PLAN.md` | The three stages, split into tasks with checks |
 | `app/` | The Mac app. See "The app" |
-| `.github/workflows/mac-app.yml` | Builds and tests the app on real Macs, and keeps it to download |
+| `.github/workflows/mac-app.yml` | Makes the app for macOS 26, checks that it opens, and keeps it to download |
 | `engine/engine.js` | The real map drawing engine, from stage 1. No dependencies |
 | `engine/data/` | Finished map data the engine reads. Built by `tools/`, so do not edit by hand |
 | `engine/fonts/` | Montserrat and Barlow, packaged |
@@ -92,7 +94,8 @@ Do not reopen these without asking the owner.
 - **A clip is a row of shots.** There is no timeline, no keyframes, no easing curves and no layers panel.
 - **Each thing may have one typed time,** "Appears at 5.5 seconds", to match a voiceover. The owner agreed to this on 28 December 2026. It is one number, not the start of a timeline: do not add an end time, a duration or a second one.
 - **Five visible tools:** Move, Highlight, Route, Marker, Label. Clicking the map with Move opens a short menu offering the same things.
-- **Moving the map never changes the clip by itself.** The app offers "Pan to here" (or "Zoom in to here"), "Change this shot" and "Go back".
+- **Moving the map never changes the clip by itself.** The app offers "Pan to here" (or "Zoom in to here"), "Change this shot" and "Go back". Play and Make video would leave the new view out, so they ask first (an agent added that, because the owner lost a zoom that way twice; the owner has not commented on it).
+- **The dashed arrow that shows where the camera will go stays.** The owner asked what it was, and said to leave it.
 - **The camera is never completely still.** It drifts gently, and tilts when close in. There are no sliders for this, only "Flat and still" on each shot.
 - **Paper texture and folds belong to the map,** so they move and scale with it. They must never stick to the screen.
 - **Routes are placed by hand.** They do not follow roads or railways.
@@ -203,6 +206,7 @@ Things that will catch you out:
 - **Check the 4K file too, not only 1080p.** 4K uses sharper mountains, so it can fail where 1080p passes. That has happened.
 - **Chromium moves perfectly level or upright lines in hops of about a fifth of a pixel.** Slow drifts show this on straight desert borders if you measure it, not if you look. Drawing at double size and shrinking would cure it.
 - **Mark sizes scale from a 1280-pixel-wide frame.** Do not hard-code pixel sizes.
+- **A camera that follows a route makes one smooth move** (`chase`), from the view before to the view of its shot. It leans towards the front of the route only as far as it must to keep that in sight. It used to go to the start of the route, wait, and rush to the last view, which the owner called "out of control". `test/camera.mjs` measures jolts and counts separate moves.
 - **A route is 128 short straight pieces between each two points** (`FINE`). With 16, corners showed when the camera came close to a long route. If you need to know which stretch a piece belongs to, work it out from the length of `trace`, not from the number.
 - **Hand-drawn circles and arrows change shape 12 times a second,** on purpose.
 - **Things fade out over half a second** (`FADE`) after the shot that removes them starts. While that lasts, `render` draws the frame twice, with and without them, and mixes the two. That is right for see-through too.

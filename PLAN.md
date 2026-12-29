@@ -78,14 +78,25 @@ Read `AGENTS.md` first. Finish one stage, stop at its gate, and let the owner de
 
 | # | Where it stands |
 |---|---|
-| 3.1 | Nothing to work from: the owner gave no list |
+| 3.1 | Begun. See "What stopped the owner" below |
 | 3.2 | Built. Laid over the whole map by a program, the two line up to a fiftieth of a pixel. **Not tried in Resolve** |
 | 3.3 | Built and tested. **Whether Resolve picks up a replaced file by itself is not tried** |
 | 3.4 | Built and tested: the picture is still there after the original is deleted |
 | 3.5 | Built. **Waits for the owner to approve `clips/look-*.json`** |
 | 3.6 | Built and tested: full disk, cancel, sleep, a lost graphics chip, the longest clip in 4K |
-| 3.7 | On GitHub's Macs it installs from the disk image, the Mac refuses it as expected, and it opens once the "downloaded" mark is taken off with a command. **Nobody has clicked "Open Anyway" yet, on any Mac.** A plain double-click would need a paid Apple account. The owner said no: they use it only on their own Mac |
+| 3.7 | Done for the only Mac that matters: the owner has it running on theirs. A plain double-click would need a paid Apple account, and the owner said no |
 | 3.8 | **To do, with real people.** The sheet is below |
+
+### What stopped the owner
+
+From the first time they used the app, on 28 December 2026, in their own words:
+
+| What they said | What was done |
+|---|---|
+| "What is this arrow that appears when I try to zoom in" | Explained. They said to leave it |
+| "It starts zoomed out again. Why is that? I should be able to adjust the zoom, right?" They had zoomed in and pressed Play, which threw the zoom away | Play and Make video ask first: "Keep this view in your clip?" The same zoom now also survives adding a marker, and dragging a stop of a route |
+| They did not understand the map page at all | They got a short video that shows how it works. **Nothing in the app explains it yet** |
+| "Why does the zoom on the route look so weird? It's out of control" | The camera that follows a route now makes one smooth move, about half as fast |
 
 ### Would a video editor use it? (28 December 2026)
 

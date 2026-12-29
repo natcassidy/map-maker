@@ -22,11 +22,11 @@ export function Stage({ ed }) {
   </div></div>);
 }
 
-/* After the map was moved: nothing changes until one of these is chosen. */
+/* After the map was moved: nothing changes until one of these is chosen. Play and Make video ask, so that the view is not left out by accident. */
 function Moves({ ed }) {
-  const S = ed.state, sh = S.shots[S.sel], goes = { Pans: 'Pan to here', 'Zooms in': 'Zoom in to here', 'Zooms out': 'Zoom out to here', Stays: 'Move to here' }[ed.how()], bare = !sh.marks.length && S.sel === 0;
-  const list = [[goes, () => ed.panHere()], [bare ? 'Start from here' : 'Change this shot', () => ed.useHere()]]; if (bare) list.reverse(); list.push(['Go back', () => ed.goBack()]);
-  return <div className="moves">{list.map(([n, go], i) => <button type="button" key={n} className={i ? '' : 'lit'} onClick={go}>{n}</button>)}</div>;
+  const S = ed.state, sh = S.shots[S.sel], goes = { Pans: 'Pan to here', 'Zooms in': 'Zoom in to here', 'Zooms out': 'Zoom out to here', Stays: 'Move to here' }[ed.how()], bare = !sh.marks.length && S.sel === 0, go = ed.asked();
+  const list = [[goes, () => (go ? ed.answer('new') : ed.panHere())], [bare ? 'Start from here' : 'Change this shot', () => (go ? ed.answer('here') : ed.useHere())]], lit = go ? list[1] : bare ? list[1] : list[0]; if (bare) list.reverse(); list.push(go ? [go === 'video' ? 'No, leave it out' : 'No, just play', () => ed.answer('no')] : ['Go back', () => ed.goBack()]);
+  return <div className={'moves' + (go ? ' keep' : '')}>{go && <p role="alert">You moved the map. Keep this view in your clip?</p>}<div>{list.map((b) => <button type="button" key={b[0]} className={b === lit ? 'lit' : ''} onClick={b[1]}>{b[0]}</button>)}</div></div>;
 }
 
 function Menu({ ed }) {
