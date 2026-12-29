@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FACES } from './typeset.js';
 import { pdfText, pdfThumb } from './read.js';
 
-function Box({ label, onClose, children, wide }) { const r = useRef(null); useEffect(() => { r.current.showModal(); }, []); return <dialog ref={r} className={'change' + (wide ? ' wide' : '')} aria-label={label} onCancel={(e) => { e.preventDefault(); onClose(); }} onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation(); }}><div className="inside">{children}</div></dialog>; }
+export function Box({ label, onClose, children, wide }) { const r = useRef(null); useEffect(() => { r.current.showModal(); }, []); return <dialog ref={r} className={'change' + (wide ? ' wide' : '')} aria-label={label} onCancel={(e) => { e.preventDefault(); onClose(); }} onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation(); }}><div className="inside">{children}</div></dialog>; }
 
 let line = Promise.resolve(); /* small pictures of pages are drawn one at a time */
 function Thumb({ doc, n, on, onClick }) {

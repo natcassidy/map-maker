@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 const KEEP = 'video-settings', kept = () => { try { return { size: 'HD', fps: '24', ...JSON.parse(localStorage.getItem(KEEP)) }; } catch { return { size: 'HD', fps: '24' }; } };
 export const leftWords = (s) => (s === null || s === undefined ? 'Working out how long it will take' : s < 8 ? 'Nearly there' : s < 55 ? 'About ' + Math.ceil(s / 10) * 10 + ' seconds left' : s < 90 ? 'About a minute left' : 'About ' + Math.round(s / 60) + ' minutes left');
-const KINDS = [['map', 'The whole picture', 'A finished shot for your timeline'], ['clear', 'Just the page', 'See-through background, to lay over footage']], long = (s) => s.toFixed(1) + ' seconds';
+const KINDS = [['map', 'The whole picture', 'A finished shot for your timeline'], ['clear', 'Everything except the desk', 'See-through background, to lay over footage']], long = (s) => s.toFixed(1) + ' seconds';
 
 export function MakeVideo({ ed, job }) {
   const [how, setHow] = useState(kept), [seen, setSeen] = useState(ed.past), [found, setFiles] = useState(null), S = ed.state, { kind } = S, id = ed.props.clip.id, name = S.name.trim() || 'My clip', secs = ed.total() + 2, mine = job.map === id, making = job.state === 'making', files = found && found.kind === kind ? found : null, video = window.computer.video;

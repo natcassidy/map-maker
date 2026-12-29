@@ -21,10 +21,10 @@ export function Shots({ ed }) {
         <div className={'card' + (i === S.sel && !S.playing ? ' on' : '')}>
           <button type="button" className="pic" aria-label={'Go to shot ' + (i + 1) + ', ' + s.name} onClick={() => ed.pickShot(i)}><canvas ref={ed.r('c' + s.id)} width="400" height="160" /><span ref={ed.r('b' + s.id)} /></button>
           <div className="cardhead"><strong title={s.name}>{s.name}</strong><Secs ed={ed} s={s} i={i} /></div>
-          <div className="marks">{s.marks.map((m, j) => <button type="button" key={m.id} aria-pressed={S.mark === m.id && !S.playing} className={S.playing && S.started[m.id] ? 'lit' : ''} title={m.name} onClick={() => ed.pickShot(i, m.id)}><span>{m.kind === 'page' ? 'Page: ' + m.name : m.name}</span><time className={timed(m) ? 'set' : ''}>{timed(m) ? clock(P[i].t0 + P[i].m[j][0]) : Math.max(0, P[i].t0 + P[i].m[j][0]).toFixed(1)}</time></button>)}{!s.marks.length && <p>Just the camera</p>}</div>
+          <div className="marks">{s.marks.map((m, j) => <button type="button" key={m.id} aria-pressed={S.mark === m.id && !S.playing} className={S.playing && S.started[m.id] ? 'lit' : ''} title={m.name} onClick={() => ed.pickShot(i, m.id)}><span>{m.kind === 'page' ? (m.cut ? 'Cutout: ' : 'Page: ') + m.name : m.name}</span><time className={timed(m) ? 'set' : ''}>{timed(m) ? clock(P[i].t0 + P[i].m[j][0]) : Math.max(0, P[i].t0 + P[i].m[j][0]).toFixed(1)}</time></button>)}{!s.marks.length && <p>Just the camera</p>}</div>
         </div>
       </div>); })}
-      <button type="button" className="next" onClick={() => ed.nextShot()}><Line d="M11 2v18M2 11h18" w={22} h={22} box="0 0 22 22" width={2.4} />Next words<span>Shows the whole page again to pick from</span></button>
+      <button type="button" className="next" onClick={() => ed.nextShot()}><Line d="M11 2v18M2 11h18" w={22} h={22} box="0 0 22 22" width={2.4} />{ed.current() ? 'Next words' : 'Next shot'}<span>{ed.current() ? 'Shows the whole page again to pick from' : 'Moves a little closer. Change it as you like'}</span></button>
     </div>
   </div>);
 }

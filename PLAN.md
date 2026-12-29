@@ -1,6 +1,6 @@
 # Build plan
 
-The map app comes first, in three stages. The quotes app and the list of later tools are at the end.
+The map app comes first, in three stages. The quotes app, with its photo cutouts, and the list of later tools are at the end.
 
 Read `AGENTS.md` first. Finish one stage, stop at its gate, and let the owner decide.
 
@@ -157,6 +157,16 @@ Works, and was tried on Linux: pages from a PDF, a picture or typed words; dragg
 
 **Not tried:** a real Mac, pasting a screenshot on one, iPhone photos, and putting a video in Resolve.
 
+### Photo cutouts (29 December 2026)
+
+This was number 1 on the list of later tools. The owner said to build the next one. It became part of the quotes app, because its desk, paper, shadows and camera are the same, and because a person beside their own words is what it is wanted for most.
+
+**Status:** built. Waits for the owner to try it.
+
+Works, and was tried on Linux: the app finds the main person or thing by itself; clicking one person among several; painting in and rubbing out; four edges; colour, black and white, and newspaper print; dragging, size, turning, mirroring, and going behind the page; several photos at once; lifting somebody out of a photo that lies on the desk while the rest goes dark; both kinds of video.
+
+**Not tried:** a real Mac and how fast it is there, and hair against a busy background beyond a few test photos.
+
 ### What stopped the owner
 
 Nothing reported yet.
@@ -165,6 +175,7 @@ Nothing reported yet.
 
 - Open a web page or a news article by its address, with its headline and the name of the paper. This needs the app to go online, which it now never does: ask the owner first.
 - Apple's own text reader (Vision) in place of Tesseract, if words in photos are often read wrong. Also for other languages than English.
+- Apple's own finder of people and things (Vision) in place of the two models, if outlines are poor or slow on the Mac. It would also make the app much smaller.
 - Blur a name or a face instead of blacking it out.
 - Type a quote's translation under it.
 
@@ -176,15 +187,16 @@ The owner asked on 29 December 2026 to keep this list for future phases. The ord
 
 | # | Tool | What it does | What it can take from here |
 |---|---|---|---|
-| 1 | **Photo cutouts** | A person or thing lifted out of a photo, with a white edge like a scissor cut, that slides in on paper and moves in depth. The app finds the outline by itself | The desk, paper, shadows and camera of the quotes app |
-| 2 | **Connection board** | Photos, names and clippings pinned on a wall, with string drawn between them. The camera goes from one to the next | Pages, notes and shots of the quotes app, cutouts from 1, routes of the map app |
-| 3 | **Timeline** | A long line of years the camera travels along, stopping at dates with a picture and a few words | Shots and typed times |
-| 4 | **Charts that tell a story** | One line or a few bars that grow as they are talked about, with one point marked by hand. Numbers pasted from a sheet | The looks, the pen, notes and arrows |
-| 5 | **Showing scale** | Things set beside each other at their true size, such as a ship and a football pitch, or one million as dots | The looks and the camera |
+| 1 | **Connection board** | Photos, names and clippings pinned on a wall, with string drawn between them. The camera goes from one to the next | Pages, cutouts, notes and shots of the quotes app, routes of the map app |
+| 2 | **Timeline** | A long line of years the camera travels along, stopping at dates with a picture and a few words | Shots and typed times |
+| 3 | **Charts that tell a story** | One line or a few bars that grow as they are talked about, with one point marked by hand. Numbers pasted from a sheet | The looks, the pen, notes and arrows |
+| 4 | **Showing scale** | Things set beside each other at their true size, such as a ship and a football pitch, or one million as dots | The looks and the camera |
+
+Built already: photo cutouts, inside the quotes app.
 
 Left out on purpose: titles, captions and words that type themselves. DaVinci Resolve already does those.
 
-Before the third tool, think about one app with a choice at the start ("A map", "A page", ...) instead of many. The two now share most of their code, but are separate so that neither gets harder to use.
+Before the next tool, think about one app with a choice at the start ("A map", "A page", ...) instead of many. The two now share most of their code, but are separate so that neither gets harder to use.
 
 ---
 

@@ -18,6 +18,7 @@ const movies = () => { if (!test) return app.getPath('videos'); const d = path.j
 const PAGES = path.join(app.getPath('userData'), 'Pages');
 
 if (process.platform === 'linux') { app.commandLine.appendSwitch('use-angle', 'swiftshader'); app.commandLine.appendSwitch('enable-unsafe-swiftshader'); app.commandLine.appendSwitch('disable-accelerated-2d-canvas'); } /* only for tests: the build machine has no graphics chip */
+app.commandLine.appendSwitch('enable-features', 'SharedArrayBuffer'); /* lets the outline finder use several cores */
 app.commandLine.appendSwitch('disable-renderer-backgrounding'); /* a video goes on at full speed while you work in another app */
 
 if (!app.requestSingleInstanceLock()) app.quit(); /* two copies would write over each other's clips */
@@ -25,7 +26,7 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 
 /* Everything is served from inside the app at map://app/... Nothing is ever fetched from the internet. */
 protocol.registerSchemesAsPrivileged([{ scheme: 'map', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
-const ROOTS = { '/engine/': ENGINE, '/quotes/': path.join(APP, 'engine'), '/ui/': path.join(DIST, 'ui'), '/video/': path.join(DIST, 'video'), '/fonts/': path.join(DIST, 'fonts'), '/lib/': path.join(DIST, 'lib'), '/pages/': PAGES };
+const ROOTS = { '/engine/': ENGINE, '/quotes/': path.join(APP, 'engine'), '/ui/': path.join(DIST, 'ui'), '/video/': path.join(DIST, 'video'), '/fonts/': path.join(DIST, 'fonts'), '/lib/': path.join(DIST, 'lib'), '/example/': path.join(DIST, 'example'), '/pages/': PAGES };
 async function serve(request) {
   const url = new URL(request.url), at = Object.keys(ROOTS).find((k) => url.pathname.startsWith(k)); if (!at) return new Response('', { status: 404 });
   const file = path.normalize(path.join(ROOTS[at], decodeURIComponent(url.pathname.slice(at.length)))); if (!file.startsWith(ROOTS[at] + path.sep) || !fs.existsSync(file)) return new Response('', { status: 404 });
@@ -90,7 +91,7 @@ app.whenReady().then(() => {
   const SRC = /^page-[a-z0-9-]+\.(png|jpg)$/;
   ipcMain.handle('page:save', async (_, { bytes, ext }) => { const src = `page-${new Date().toISOString().slice(0, 10)}-${Math.random().toString(36).slice(2, 10)}.${ext === 'jpg' ? 'jpg' : 'png'}`, to = path.join(PAGES, src); try { await fs.promises.writeFile(to + '.new', Buffer.from(bytes)); await fs.promises.rename(to + '.new', to); return { src }; } catch (e) { fs.rmSync(to + '.new', { force: true }); return { wrong: trouble(e) }; } });
   ipcMain.handle('page:words', async (_, src) => { if (!SRC.test(src)) return null; try { return JSON.parse(await fs.promises.readFile(path.join(PAGES, src + '.json'), 'utf8')); } catch { return null; } });
-  ipcMain.handle('page:keep-words', async (_, { src, words }) => { if (!SRC.test(src)) return; const to = path.join(PAGES, src + '.json'); try { await fs.promises.writeFile(to + '.new', JSON.stringify(words)); await fs.promises.rename(to + '.new', to); } catch { /* they are read again next time */ } });
+  ipcMain.handle('page:keep-words', async (_, { src, words }) => { if (!SRC.test(src)) return ''; const to = path.join(PAGES, src + '.json'); try { await fs.promises.writeFile(to + '.new', JSON.stringify(words)); await fs.promises.rename(to + '.new', to); return ''; } catch (e) { return trouble(e); } }); /* words that could not be kept are read again next time */
   ipcMain.handle('copied', () => copied());
   ipcMain.on('paste', () => { if (win) win.webContents.paste(); });
   ipcMain.handle('picture:read', async (_, file) => { if (!photo(file)) throw new Error('not a picture'); return (await nativeImage.createThumbnailFromPath(file, { width: 4000, height: 4000 })).toDataURL(); });

@@ -40,11 +40,19 @@ const viaPage = (src) => new Promise((done, no) => { const im = new Image(); im.
 async function openPicture(file) {
   const url = URL.createObjectURL(file); try { return await viaPage(url); } catch { try { return await viaPage(await window.computer.picture(file.from || file)); } catch { throw plainly('That file could not be opened. Try a PDF, a screenshot, a JPG or a PNG.'); } } finally { setTimeout(() => URL.revokeObjectURL(url), 60000); } /* iPhone photos and the like are opened by the Mac itself */
 }
-export async function pictureFile(file) {
+export async function pictureFile(file, photo) { /* photo: something will be cut out of it, so nobody needs the words on it */
   const im = await openPicture(file), w = im.naturalWidth, h = im.naturalHeight, z = Math.min(1, LONG / Math.max(w, h), Math.sqrt(MOST / (w * h))), plain = z === 1 && /^image\/(png|jpeg)$/.test(file.type); let bytes, W = w, H = h;
   if (plain) bytes = await file.arrayBuffer(); else { W = Math.round(w * z); H = Math.round(h * z); const c = canvas(W, H), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, W, H); bytes = await png(c); }
-  const src = await keep(bytes, plain && file.type === 'image/jpeg' ? 'jpg' : 'png'); readLater(src, im, w, h); return { src, w: W, h: H, name: pageName(file.name) };
+  const src = await keep(bytes, plain && file.type === 'image/jpeg' ? 'jpg' : 'png'); if (!photo) readLater(src, im, w, h); return { src, w: W, h: H, name: pageName(file.name) };
 }
+
+/* a cutout: its picture, and beside it the lines round it, where page.js looks for them */
+/* a photo and its cutout that come with the app, for an example. Made with the app itself, so that its first start need not wait for one */
+export async function readyMade() {
+  const get = async (f) => { const r = await fetch('/example/' + f); if (!r.ok) throw new Error('missing ' + f); return r; }, keep = async (f, ext) => { const r = await window.computer.page.save({ bytes: new Uint8Array(await (await get(f)).arrayBuffer()), ext }); if (r.wrong) throw plainly(r.wrong); return r.src; };
+  const src = await keep('coffee.jpg', 'jpg'), cut = await keep('cup.png', 'png'), words = await (await get('cup.json')).json(); await window.computer.page.keepWords({ src: cut, words }); return { src, w: 600, h: 400, name: 'coffee', cut, crop: words.box };
+}
+export async function keepCut(c, lines) { const r = await window.computer.page.save({ bytes: await png(c), ext: 'png' }); if (r.wrong) throw plainly('That cutout could not be kept. ' + r.wrong); const wrong = await window.computer.page.keepWords({ src: r.src, words: lines }); if (wrong) throw plainly('That cutout could not be kept. ' + wrong); return r.src; }
 
 /* ---- PDFs ---- */
 export async function openPdf(file) {

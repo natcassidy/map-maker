@@ -3,7 +3,7 @@
 There are two small Mac apps here for one person, a solo video maker who is not a programmer and edits in DaVinci Resolve on an Apple Silicon MacBook Pro:
 
 - **Meridian** (`app/`) makes animated map clips. Most of this file is about it.
-- **Excerpt** (`quotes/`) makes clips of a page with words highlighted on it. See "The quotes app".
+- **Excerpt** (`quotes/`) makes clips of a page with words highlighted on it, and of people and things cut out of photos. See "The quotes app".
 
 More may follow. The list is in `PLAN.md`, under "Later: other tools like these".
 
@@ -11,15 +11,15 @@ Read this file, then `PLAN.md`. Do only the stage you were given, and stop at it
 
 ## How much care to spend on testing and GitHub
 
-The owner said on 28 and 29 December 2026: they run these apps only on their own MacBook Pro, will never give them to anyone else, do not care much about CI/CD, and do not want a lot of time spent on testing. **Getting it working comes first, and it has to be easy to use and flexible.** So:
+The owner said on 28 and 29 December 2026: they run these apps only on their own MacBook Pro, will never give them to anyone else, do not care about CI/CD, and do not want a lot of time spent on testing. **Getting it working comes first, and it has to be easy to use and flexible.** So:
 
 - Try what you changed once, in the real app, and look at the picture. Do not write big test suites or chase rare cases.
-- Do not add checks to GitHub. It is only there to make the two Mac apps.
+- **Nothing is built or checked on GitHub.** There was a job there that made the Mac apps. It failed too often, and on 29 December 2026 the owner said to drop it, whether it works or not. Do not bring it back.
 - Do not work on signing, installers, updates, other computers or other people's needs.
 
 ## Where things stand
 
-**The quotes app is built (29 December 2026) and the owner has not tried it yet.** It has only been run on Linux, never on a Mac, and no video from it has been put into Resolve. When the owner reports something, write it in `PLAN.md` and fix it first.
+**The quotes app is built, with photo cutouts (29 December 2026), and the owner has not tried either yet.** It has only been run on Linux, never on a Mac, and no video from it has been put into Resolve. `Install on this Mac.command` has only been run with stand-ins for what a Mac has. When the owner reports something, write it in `PLAN.md` and fix it first.
 
 About Meridian:
 
@@ -31,7 +31,7 @@ About Meridian:
 
 **Reworked on 28 December 2026.** An agent looked at the app as a video editor would, and the owner said to rework the four worst problems: typed times, fading out, disputed borders, and names of seas and places. `PLAN.md` has the list, and what was found but not done.
 
-Decided on 28 December 2026: **no paid Apple account.** The owner uses the app only on their own Mac. So do not add signing, and do not ask again unless they want to give the app to other people. The Mac refuses each new version until "Open Anyway" is pressed in System Settings. The owner has got past that: they were using the app on 28 December 2026.
+Decided on 28 December 2026: **no paid Apple account.** The owner uses the app only on their own Mac. So do not add signing, and do not ask again unless they want to give the app to other people. A downloaded app is refused until "Open Anyway" is pressed in System Settings. That is why the apps are now made on the Mac itself.
 
 When a gate is passed, a decision is made or a stage ends, update this section and the table below in the same change.
 
@@ -41,8 +41,8 @@ When a gate is passed, a decision is made or a stage ends, update this section a
 - **The app is in `app/`,** on top of `engine/`. See "The app" below. `prototype/` is kept untouched, as a reference. Do not fix things in it.
 - To run it: `cd app && npm ci && npx install-electron && npm start`
 - To test it: `npm test`. The suites run side by side, and in a pretend screen where there is none.
-- **Only the owner's own Mac matters:** Apple Silicon, macOS 26 (they had 26.7.3 on 28 December 2026). The owner said on the same day that too much time went into GitHub checks and into keeping the app working elsewhere. So do not test on, or make room for, other Macs or systems, and do not add checks to GitHub.
-- To get the finished Mac app: GitHub makes `Meridian.dmg` after a change to the app reaches `main`, or when "Run workflow" is pressed (Actions, "Mac app"), and keeps it for 30 days. It only checks that the app opens. The tests are run here, before you push. If GitHub finds no free Mac, run it once more, later, and do not wait for it.
+- **Only the owner's own Mac matters:** Apple Silicon, macOS 26 (they had 26.7.3 on 28 December 2026). Do not test on, or make room for, other Macs or systems.
+- **To get both finished apps, the owner double-clicks `Install on this Mac.command`** in the main folder, on their Mac. It gets the newest version if the folder came from git, fetches Node if there is none, makes both apps with `app/tools/package.mjs` and puts them into Applications. An app made on the Mac itself should open without "Open Anyway"; nobody has seen that yet. The tests are run here, before you push.
 - After changing the engine, the data or the exporter, run `python3 tools/check_geo.py`, export at least one clip that zooms and one that pans, run `tools/check_clip.py` on both (`python3 tools/check_clip.py clips/1-egypt.json out/1-egypt-1080p24.mp4`), and look at frames at full size. If you touched marks or the camera, also export one with `--clear` and run `tools/check_see_through.py whole.mp4 clear.mov`.
 - To see a test clip without the app: `python3 tools/export.py --serve`, then http://127.0.0.1:8140/engine/?clip=1-egypt
 
@@ -63,7 +63,7 @@ When easy and powerful conflict, easy wins.
 | `PLAN.md` | The three stages, split into tasks with checks |
 | `app/` | The map app. See "The app" |
 | `quotes/` | The quotes app. See "The quotes app" |
-| `.github/workflows/mac-app.yml` | Makes both apps for macOS 26, checks that the map app opens, and keeps them to download |
+| `Install on this Mac.command` | Makes both apps on the owner's Mac and puts them into Applications |
 | `engine/engine.js` | The real map drawing engine, from stage 1. No dependencies |
 | `engine/data/` | Finished map data the engine reads. Built by `tools/`, so do not edit by hand |
 | `engine/fonts/` | Montserrat and Barlow, packaged |
@@ -204,11 +204,13 @@ What the app does that the prototype did not. The owner has not commented on the
 
 ## The quotes app
 
-"Excerpt" is a placeholder name. You bring in a page, drag over the words, and the camera moves in while they are marked. It is made to feel like Meridian: the same looks, shots, "Move to here" question, typed times, saving and Make video sheet.
+"Excerpt" is a placeholder name. You bring in a page, drag over the words, and the camera moves in while they are marked. Or you bring in a photo, and the app cuts out who or what is in it. It is made to feel like Meridian: the same looks, shots, "Move to here" question, typed times, saving and Make video sheet.
+
+**Cutouts are in this app and not in one of their own,** so that somebody can stand beside their own words. An agent decided that; the owner has not commented on it.
 
 - To run it: `cd app && npm ci && npx install-electron && npm run quotes`. There is one set of libraries for both apps, in `app/node_modules`.
-- To try the everyday things after a change: `npm run test:quotes` in `app/`. Two minutes. `EXCERPT_PICTURES=folder` keeps pictures.
-- To get the finished Mac app: the same GitHub run that makes `Meridian.dmg` also makes `Excerpt.dmg`.
+- To try the everyday things after a change: `npm run test:quotes` in `app/`. Two minutes. `EXCERPT_PICTURES=folder` keeps pictures, `EXCERPT_APP=path` tries a finished app.
+- To get the finished Mac app: `Install on this Mac.command`, which makes both.
 
 | Path in `quotes/` | What it does |
 |---|---|
@@ -218,6 +220,10 @@ What the app does that the prototype did not. The owner has not commented on the
 | `ui/clips.js` | What a clip is made of, the sums about time and pages, and the three examples |
 | `ui/read.js`, `ui/words.js` | Where the words of a page are, and finding, dragging over and clicking them |
 | `ui/typeset.js` | Turns typed words into a page |
+| `ui/CutOut.jsx` | The box where a photo is cut: click a thing, paint it in, rub it out |
+| `ui/finder.js`, `ui/cut-worker.js` | Find who or what is in a photo, away from the screen so that nothing stutters |
+| `ui/outline.js` | From what was found to an outline: smooth, white edge, torn edge, and the picture of the cutout |
+| `assets/example/` | The photo of the fourth example and its cutout, made with the app beforehand |
 | `main/main.js`, `main/preload.cjs` | The window, the menus, and what the screens may ask of the computer |
 
 **It shares code with the map app.** `app/main/maps.js` (saving), `app/main/video.js` and `app/video/draw.js` (Make video), `app/ui/maps.js` (sums about time), `app/ui/style.css`, `icons.jsx` and `pictures.js`, and from `engine/engine.js` the looks and the pen (`MapCore.kit`). If you change one of these, try both apps.
@@ -234,7 +240,7 @@ A clip is `Clips/<id>.json` in `~/Library/Application Support/Excerpt`, and its 
     by: markId, mine: true,                    // made only to move in on that highlight. `mine`: the maker chose this view, so leave it
     marks: [
       { id, kind: 'page', src, w, h, x, y, turn, size, crop, edge: 'torn', how: 'there' | 'drop' | 'slide', typed },
-      { id, kind: 'hl', page, style: 'marker' | 'under' | 'ring' | 'tear' | 'strike' | 'bar', boxes, text, from, to, ink, dim, pace: 'quick', secs },
+      { id, kind: 'hl', page, style: 'marker' | 'under' | 'ring' | 'tear' | 'strike' | 'bar' | 'lift', boxes, text, from, to, ink, dim, pace: 'quick', secs },
       { id, kind: 'point', page, style: 'label' | 'circle' | 'arrow', text, hand, x, y, unit, size, rx, ry, ink }
     ] } ] }
 ```
@@ -247,6 +253,26 @@ A clip is `Clips/<id>.json` in `~/Library/Application Support/Excerpt`, and its 
 - **Nothing goes online,** so it cannot open a web page by its address. A screenshot of the page can be pasted.
 - **Lengths are automatic until somebody types one.** A highlight is swept at the speed of reading aloud, unless "Quick" or a number of seconds is chosen.
 - Pages are never deleted from the `Pages` folder, even when no clip uses them any more.
+
+**Cutouts.** One on the desk is a `page` mark with these fields besides. It has no words, so what looks for pages with words uses `papers`, not `allPages`:
+
+```js
+{ cut, crop,                                     // the picture of the cutout, and its box in the photo
+  edge: 'wide' | 'torn' | 'none',                // missing is a white edge
+  tone: 'grey' | 'dots',                         // black and white, or like a newspaper. Photo pages may have it too
+  flip, lift: 'flat' | 'high', layer: 'back',    // mirrored; how far above the desk (missing is a little); behind the pages
+  how: 'drop' | 'left' | 'right' | 'slide' }     // how it arrives. 'slide' comes from below
+```
+
+Something lifted out of a photo that is on the desk is a highlight with `style: 'lift'`, and has `cut`, `edge` and `tone` too. The outline is in `Pages/` beside the picture, under the same name with `.json`.
+
+- **Two models find the outline, on this computer.** BiRefNet lite finds the main thing by itself. A small Segment Anything finds what is under a click. Nine photos were compared: the first has the better edges, the second can tell one person from another. After a click the first looks again, only at that part of the photo, for a finer edge.
+- **A click may take only a part,** such as a coat without its owner. Clicking the rest adds it, and the box says so.
+- **They run as WebAssembly on several cores,** which needs `SharedArrayBuffer`, switched on in `main/main.js`. Finding takes about 5 seconds on 4 slow cores, and the first time 8 more to get ready. Nobody has timed it on a Mac. They are put away after 3 idle minutes.
+- **They make the app 170 MB larger.** Both are packages in `app/package.json`, and `tools/build.mjs` copies out only what is used.
+- **The depth is real, not a trick:** something at a height above the desk is drawn larger, measured from the point right under the camera (`above` in `page.js`), so it moves against the page when the camera moves. Clicks and handles go the same way back (`lower`, `lowered`).
+- **Cutouts that arrive in a shot stay lit when the rest goes dark.** That is how somebody stands beside their quote.
+- **A new cutout looks for room by itself** (`stand` in `clips.js`): not over marked words or another cutout, and at the bottom of the picture if the photo cuts the person off there.
 
 ## The engine
 

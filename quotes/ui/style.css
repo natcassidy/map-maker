@@ -58,3 +58,16 @@ textarea { font: inherit; color: inherit; resize: none; user-select: text; }
 .leaf[aria-pressed=true] canvas { border-color: #A81863; }
 .leaf[aria-pressed=true] span { color: #A81863; }
 @media (max-height: 790px) { .card { height: 170px; } }
+
+/* cutting something out of a photo */
+.cutter { display: flex; flex-direction: column; gap: 14px; }
+.photo { position: relative; display: grid; place-items: center; height: min(62vh, 720px); border-radius: 6px; background: #12303C; overflow: hidden; }
+.photo canvas { display: block; max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; object-fit: contain; touch-action: none; cursor: pointer; }
+.photo canvas.paint, .photo canvas.rub { cursor: none; }
+.photo .says { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.photo .says span { padding: 12px 20px; border-radius: 6px; background: #12303C; color: #FFFFFF; font-weight: 600; font-size: 17px; }
+.cutrow { display: flex; align-items: center; gap: 20px; }
+.cutrow .three { display: grid; grid-template-columns: repeat(3, 130px); gap: 8px; }
+.cutrow .grow { flex: 1; }
+.bsize { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.ways.three { grid-template-columns: repeat(3, 1fr); }
