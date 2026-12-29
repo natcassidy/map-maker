@@ -10,7 +10,7 @@ const SIZES = { HD: [1920, 1080], '4K': [3840, 2160] }, SPARE = 2;
 const KINDS = { map: { ext: '.mp4', room: .07 }, clear: { ext: '.mov', room: .25 } }; /* room: bytes of disk for each pixel of each frame, on a busy map */
 
 export class Video {
-  /* o: { scratch, record, movies(), ffmpeg, onChange(job) } */
+  /* o: { scratch, record, movies(), ffmpeg, onChange(job), room: the numbers of KINDS, if they are others } */
   constructor(o) {
     Object.assign(this, o); this.wins = []; this.job = { state: 'idle' }; this.tidy();
     try { this.made = JSON.parse(fs.readFileSync(this.record, 'utf8')); } catch { this.made = {}; } if (!this.made || typeof this.made !== 'object') this.made = {};
@@ -37,7 +37,7 @@ export class Video {
     this.goal = { name: fileName(map.name), kind, old: old && old.file }; this.set({ state: 'making', done: 0, name, map: map.id, kind, size, fps, secs, replaced: !!old });
     this.awake = powerSaveBlocker.start('prevent-app-suspension');
     try {
-      fs.mkdirSync(this.scratch, { recursive: true }); fs.mkdirSync(this.movies(), { recursive: true }); const need = frames * w * h * KINDS[kind].room, room = Math.min(...[this.scratch, this.movies()].map(left)); if (room < need) { this.fail(`There is not enough room on your disk. This video needs about ${bytes(need)}, and ${bytes(room)} is free.`); return this.job; }
+      fs.mkdirSync(this.scratch, { recursive: true }); fs.mkdirSync(this.movies(), { recursive: true }); const need = frames * w * h * ((this.room || {})[kind] || KINDS[kind].room), room = Math.min(...[this.scratch, this.movies()].map(left)); if (room < need) { this.fail(`There is not enough room on your disk. This video needs about ${bytes(need)}, and ${bytes(room)} is free.`); return this.job; }
       this.part = path.join(this.scratch, `video-${process.pid}-${n}${KINDS[kind].ext}`);
       const many = hands(w), wins = (this.wins = Array.from({ length: many + 1 }, () => this.hidden())), ports = []; await Promise.all(wins.map((x) => x.loadURL('map://app/video/index.html'))); if (this.wins !== wins) return this.job; /* cancelled meanwhile */
       const o = { shots: map.shots, look: map.look, borders: map.borders, clear: kind === 'clear', w, h, fps, frames, out: this.part, ffmpeg: this.ffmpeg };

@@ -81,7 +81,7 @@ app.whenReady().then(() => {
   protocol.handle('map', serve); session.defaultSession.webRequest.onBeforeRequest((d, go) => go({ cancel: !OURS.test(d.url) })); session.defaultSession.setSpellCheckerEnabled(false); session.defaultSession.setPermissionRequestHandler((_, __, answer) => answer(false));
 
   clips = new Maps(path.join(app.getPath('userData'), 'Clips'), 1); fs.mkdirSync(PAGES, { recursive: true });
-  video = new Video({ scratch: path.join(app.getPath('userData'), 'Unfinished videos'), record: path.join(app.getPath('userData'), 'Videos.json'), movies, ffmpeg: FFMPEG, onChange: (job) => { tell('video', job); if (win) win.setProgressBar(job.state === 'making' ? job.done : -1); } });
+  video = new Video({ scratch: path.join(app.getPath('userData'), 'Unfinished videos'), record: path.join(app.getPath('userData'), 'Videos.json'), movies, ffmpeg: FFMPEG, room: { map: .25, clear: 2 } /* film grain takes a lot of room */, onChange: (job) => { tell('video', job); if (win) win.setProgressBar(job.state === 'making' ? job.done : -1); } });
 
   ipcMain.handle('clips:list', () => clips.list());
   ipcMain.handle('clips:save', (_, clip) => clips.save(clip));
