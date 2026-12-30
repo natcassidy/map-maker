@@ -11,10 +11,10 @@ const Tick = ({ children, ...o }) => <label className="tick"><span>{children}</s
 
 export function Panel({ ed }) {
   const S = ed.state, { tool } = S, m = (S.playing && !S.solo) || S.draft || (tool !== 'move' && tool !== 'highlight' && !(S.playing && S.solo)) ? null : ed.cur();
-  const title = m ? m.name : tool === 'route' ? 'New route' : tool !== 'move' ? TOOLS[tool][0] : S.shots[S.sel].name;
+  const title = m ? m.name : tool === 'route' ? 'New route' : tool === 'area' ? 'New area' : tool !== 'move' ? TOOLS[tool][0] : S.shots[S.sel].name;
   return (<section aria-label="Settings" className="panel">
-    <div className="title"><h2>{title}</h2>{m && <button type="button" className="quiet" aria-label={'Remove ' + (m.link ? 'line' : { hl: 'highlight', line: 'route', icon: 'marker', point: 'label' }[m.kind])} onClick={() => ed.removeMark()}>Remove</button>}</div>
-    {m ? <Mark ed={ed} m={m} key={m.id} /> : tool === 'route' ? <HowTo n={S.draft ? S.draft.pts.length : 0} /> : tool === 'highlight' ? <Highlighting ed={ed} /> : tool === 'marker' ? <><p>Pick one, then click the map.</p><Icons ed={ed} /></> : tool === 'label' ? <><p>Pick a style, then click the map.</p><Styles ed={ed} /></> : <Shot ed={ed} />}
+    <div className="title"><h2>{title}</h2>{m && <button type="button" className="quiet" aria-label={'Remove ' + (m.link ? 'line' : { hl: 'highlight', line: 'route', icon: 'marker', point: 'label', area: 'area' }[m.kind])} onClick={() => ed.removeMark()}>Remove</button>}</div>
+    {m ? <Mark ed={ed} m={m} key={m.id} /> : tool === 'route' ? <HowTo n={S.draft ? S.draft.pts.length : 0} /> : tool === 'area' ? <><ol className="howto">{['Click a point on its edge', 'Click all the way round', 'Double-click to finish'].map((t, i) => { const n = S.draft ? S.draft.pts.length : 0, now = n > 2 ? 2 : n ? 1 : 0; return <li key={t} className={i === now ? 'now' : i < now ? 'past' : ''}><span>{i + 1}</span>{t}</li>; })}</ol><p className="note">The edge becomes smooth by itself. Drag the map if the area goes past the edge of the picture.</p></> : tool === 'highlight' ? <Highlighting ed={ed} /> : tool === 'marker' ? <><p>Pick one, then click the map.</p><Icons ed={ed} /></> : tool === 'label' ? <><p>Pick a style, then click the map.</p><Styles ed={ed} /></> : <Shot ed={ed} />}
   </section>);
 }
 
@@ -43,14 +43,14 @@ async function smaller(file) {
 }
 
 function Mark({ ed, m }) {
-  const K = ed.C.looks[ed.state.look], own = ed.own(), shots = ed.state.shots, others = K.hl.filter((_, i) => i !== 1).slice(0, 4), pal = m.kind === 'hl' ? K.hl : m.link ? [K.text, K.line, ...others.slice(0, 3)] : [m.kind === 'line' ? K.line : K.pen, ...others], hex = m.color || pal[0], mine = ownColours(shots, ed.C.looks);
+  const K = ed.C.looks[ed.state.look], own = ed.own(), shots = ed.state.shots, others = K.hl.filter((_, i) => i !== 1).slice(0, 4), pal = m.kind === 'hl' || m.kind === 'area' ? K.hl : m.link ? [K.text, K.line, ...others.slice(0, 3)] : [m.kind === 'line' ? K.line : K.pen, ...others], hex = m.color || pal[0], mine = ownColours(shots, ed.C.looks);
   const image = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const img = await smaller(f); if (ed.cur() && ed.cur().id === m.id) ed.tweak({ img }); } catch { ed.props.onTrouble('That picture could not be opened. Try a JPG or PNG.'); } };
   return (<>
     {m.kind === 'icon' && <><Icons ed={ed} m={m} /><Flag ed={ed} m={m} /><label className="own">{m.img && <img src={m.img} alt="" style={{ background: hex }} />}{m.img ? 'Change my image' : 'Use my own image'}<input type="file" accept="image/*" aria-label="Use my own image" onChange={image} /></label></>}
     {m.kind === 'point' && <Styles ed={ed} m={m} />}
-    {(m.kind === 'icon' || m.kind === 'point') && <label className="field">Words<input ref={ed.r('words')} type="text" data-map="" maxLength={32} value={m.text || ''} onChange={(e) => ed.setWords(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }} /></label>}
+    {(m.kind === 'icon' || m.kind === 'point' || m.kind === 'area') && <label className="field">Words<input ref={ed.r('words')} type="text" data-map="" maxLength={32} value={m.text || ''} onChange={(e) => ed.setWords(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }} /></label>}
     {m.kind === 'line' && (m.link ? <label className="field">Words at the end<input type="text" data-map="" maxLength={32} value={(m.names || [])[m.pts.length - 1] || ''} onChange={(e) => ed.nameStop(m.pts.length - 1, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }} /><small className="note">Drag its end to another place. Drag the line to move the bend.</small></label> : <Route ed={ed} m={m} />)}
-    <div className="colours"><div className="swatches">{pal.map((c, i) => <button type="button" key={c + i} aria-label={'Colour ' + (i + 1)} aria-pressed={hex === c} onClick={() => ed.tweak({ color: m.kind !== 'hl' && !m.link && !i ? undefined : c })}><span style={{ background: c }} /></button>)}</div>
+    <div className="colours"><div className="swatches">{pal.map((c, i) => <button type="button" key={c + i} aria-label={'Colour ' + (i + 1)} aria-pressed={hex === c} onClick={() => ed.tweak({ color: m.kind !== 'hl' && m.kind !== 'area' && !m.link && !i ? undefined : c })}><span style={{ background: c }} /></button>)}</div>
       <div className="mix"><label className={pal.includes(hex) ? '' : 'on'}><input type="color" aria-label="Other colour" value={hex} onChange={(e) => ed.setColour(e.target.value.toUpperCase())} />Other colour</label>{mine.length > 0 && <div className="swatches small">{mine.map((c) => <button type="button" key={c} aria-label={'Your colour ' + c} aria-pressed={hex === c} onClick={() => ed.tweak({ color: c })}><span style={{ background: c }} /></button>)}</div>}</div></div>
     {m.kind === 'icon' && <div className="sizes">{[['Small', .72], ['Medium', 1], ['Large', 1.45]].map(([n, z]) => <Pick key={n} on={(m.size || 1) === z} onClick={() => ed.tweak({ size: z })}>{n}</Pick>)}</div>}
     {m.kind === 'icon' && <div className="group"><span className="head">Shape</span><div className="pair low"><Pick on={m.shape !== 'octagon'} onClick={() => ed.tweak({ shape: undefined })}>Round</Pick><Pick on={m.shape === 'octagon'} onClick={() => ed.tweak({ shape: 'octagon' })}>Octagon</Pick></div></div>}
@@ -58,6 +58,7 @@ function Mark({ ed, m }) {
     {m.kind === 'hl' && <Tick checked={!m.noname} onChange={(e) => ed.tweak({ noname: e.target.checked ? undefined : true })}>{m.keys.length > 1 ? 'Show names' : 'Show the name'}</Tick>}
     {m.link && <Tick checked={!!m.dash} onChange={(e) => ed.tweak({ dash: e.target.checked || undefined })}>Dashed</Tick>}
     {m.kind === 'line' && !m.link && <div><Tick checked={!!m.follow} onChange={(e) => ed.tweak({ follow: e.target.checked || undefined, when: e.target.checked ? 'moving' : 'after' })}>Camera follows it</Tick><Tick checked={!!m.dash} onChange={(e) => ed.tweak({ dash: e.target.checked || undefined })}>Dashed</Tick><Tick checked={!!m.glow} onChange={(e) => ed.tweak({ glow: e.target.checked || undefined })}>Glow<small>A bright line with a soft shine round it.</small></Tick></div>}
+    {m.kind === 'area' && <Area ed={ed} m={m} />}
     {m.kind === 'icon' && <Arrives ed={ed} m={m} />}
     {!m.follow && <When ed={ed} m={m} own={own} />}
     <Then ed={ed} m={m} />
@@ -72,6 +73,17 @@ function Flag({ ed, m }) {
   const [open, setOpen] = useState(false), box = useRef(null), id = m.id; useEffect(() => { if (open) box.current?.focus(); }, [open]);
   const use = async (p) => { setOpen(false); const f = flagOf(p.key); if (!f) { ed.props.onTrouble('There is no flag for ' + p.name + ' here. You can use your own image.'); return; } try { const img = await smaller(await (await fetch(f)).blob()); if (ed.cur() && ed.cur().id === id) { const words = ed.cur().text || p.name; ed.tweak({ img, text: words, name: 'Marker: ' + words }); } } catch { ed.props.onTrouble('That flag could not be opened.'); } };
   return open ? <PlaceInput data-map="" label="Which flag" hint="Type a country" value="" kinds="country" take className="flags" box={(n) => { box.current = n; }} onPick={use} none="No country by that name." picture={(p) => (FLAGS[p.key] ? flagOf(p.key) : null)} /> : <button type="button" className="own flagged" onClick={() => setOpen(true)}>Use a flag</button>;
+}
+
+/* Where an area shows, its edge, and how it comes on */
+function Area({ ed, m }) {
+  const how = m.how || '', side = typeof m.from === 'string' ? m.from : 'n', aiming = ed.state.aim && ed.state.aim.what === 'from'; return (<>
+    <label className="field">Where it shows<select value={m.over || ''} onChange={(e) => ed.tweak({ over: e.target.value || undefined })}><option value="">Everywhere</option><option value="sea">Only over the sea</option><option value="land">Only over land</option></select></label>
+    <div className="group"><span className="head">Its edge</span><div className="pair low"><Pick on={m.edge !== 'line'} onClick={() => ed.tweak({ edge: undefined })}>Soft</Pick><Pick on={m.edge === 'line'} onClick={() => ed.tweak({ edge: 'line' })}>A line</Pick></div></div>
+    <div className="group"><label className="field">How it appears<select value={how} onChange={(e) => ed.setHow(e.target.value)}><option value="">Fades in</option><option value="spread">Spreads across</option><option value="grow">Grows from a point</option><option value="sweep">Sweeps through and is gone</option></select></label>
+      {(how === 'spread' || how === 'sweep') && <label className="field">Coming from<select value={side} onChange={(e) => { ed.tweak({ from: e.target.value }); ed.showMoment(ed.own(), m.id, .2); }}><option value="n">The north</option><option value="e">The east</option><option value="s">The south</option><option value="w">The west</option></select></label>}
+      {how === 'grow' && <div className="pair low"><Pick on={!Array.isArray(m.from) && !aiming} onClick={() => ed.tweak({ from: undefined })}>From its middle</Pick><Pick on={Array.isArray(m.from) || aiming} onClick={() => ed.aim('from')}>From a place...</Pick></div>}</div>
+    <p className="note">Drag a dot to move it. Drag the edge to add one. To take one away, click it and press the delete key.</p></>);
 }
 
 /* How a marker comes on */

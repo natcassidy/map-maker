@@ -1,7 +1,7 @@
 /* One open map. This class holds what the maker is doing and changes the map; the pieces of the screen are in Bar, Stage, Panel and Shots. */
 import { Component } from 'react';
 import { FRAME, cityAt, dots, frameOf, inBox, near, nearLon, seaAt } from './places.js';
-import { alter, called, carryView, clock, copyShots, DOES, followShots, hlName, LASTS, litAround, newId, pinned, relength, routeName, seconds, setViews, share, shortest, STYLES, tidy, timed, viewsOf } from './maps.js';
+import { alter, areaName, called, carryView, clock, copyShots, DOES, followShots, hlName, lasts, LASTS, litAround, newId, pinned, relength, routeName, seconds, setViews, share, shortest, STYLES, tidy, timed, viewsOf } from './maps.js';
 import { picture, hold } from './pictures.js';
 import { Bar } from './Bar.jsx';
 import { Stage, Tools } from './Stage.jsx';
@@ -57,8 +57,8 @@ export class Editor extends Component {
   scene(t) {
     const S = this.state, f = this.C.frame(S.shots, t, S.look, { clear: this.clear(), borders: S.borders });
     if (S.free && !S.playing) { f.cam = { ...S.free, tilt: S.shots[S.sel].still ? 0 : this.C.tiltFor(S.free.deg) }; f.names = []; }
-    if (S.draft && !S.playing) { const add = this.hp ? [this.hp] : [], pts = S.draft.pts.concat(add), names = S.draft.names.concat(add.map(() => '')); if (pts.length === 1) { pts.push([pts[0][0] + f.cam.deg / 1e4, pts[0][1]]); names.push(''); } f.marks = f.marks.concat([{ id: -1, kind: 'line', pts, names, p: 1 }]); }
-    if (S.tool === 'move' && !S.playing && !S.video) { const m = this.cur(), at = m && this.places(m); if (at && at.length > 1) { const now = this.placeNow(m); at.forEach((p) => { if (p.step !== now.step) f.marks = f.marks.concat([{ ...m, then: undefined, text: '', p: 1, fade: .42, lon: p.lon, lat: p.lat, home: f.cam, ghost: 1 }]); }); } } /* a faint copy at each place the picked thing goes to */
+    if (S.draft && !S.playing) { const add = this.hp ? [this.hp] : [], pts = S.draft.pts.concat(add), names = S.draft.names.concat(add.map(() => '')); if (pts.length === 1) { pts.push([pts[0][0] + f.cam.deg / 1e4, pts[0][1]]); names.push(''); } f.marks = f.marks.concat([S.tool === 'area' && pts.length > 2 ? { id: -1, kind: 'area', edge: 'line', pts, p: 1, color: this.C.looks[S.look].hl[this.used() % 5] } : { id: -1, kind: 'line', pts, names, p: 1 }]); }
+    if (S.tool === 'move' && !S.playing && !S.video) { const a = this.cur(); if (a && a.kind === 'area' && !f.marks.some((q) => q.id === a.id)) f.marks = f.marks.concat([{ ...a, then: undefined, how: undefined, text: '', p: 1, fade: .42, ghost: 1 }]); /* one that has swept through, or left: faintly, so that it can still be changed */ const m = a, at = m && this.places(m); if (at && at.length > 1) { const now = this.placeNow(m); at.forEach((p) => { if (p.step !== now.step) f.marks = f.marks.concat([{ ...m, then: undefined, text: '', p: 1, fade: .42, lon: p.lon, lat: p.lat, home: f.cam, ghost: 1 }]); }); } } /* a faint copy at each place the picked thing goes to */
     return f;
   }
   draw(t = this.state.t) {
@@ -124,7 +124,7 @@ export class Editor extends Component {
   /* ---- adding things ---- */
   add(m, stay) {
     const S = this.state, C = this.C; m.id = newId(); m.when = m.when || 'after'; let i = S.sel;
-    const pts = m.link ? m.pts.slice(1) : m.kind === 'line' ? m.pts : m.kind === 'hl' ? [C.center(m.keys[0])] : [[m.lon, m.lat]], inside = pts.every((q) => this.sees(S.shots[i].cam, q)), here = inside && this.unused(); /* put on the map while looking closer: stay there */
+    const pts = m.link ? m.pts.slice(1) : m.pts ? m.pts : m.kind === 'hl' ? [C.center(m.keys[0])] : [[m.lon, m.lat]], inside = pts[m.kind === 'area' ? 'some' : 'every']((q) => this.sees(S.shots[i].cam, q)), here = inside && this.unused(); /* put on the map while looking closer: stay there */
     this.edit((shots) => {
       if (m.kind === 'line' && !m.link && !inside) { /* longer than the shot: let the camera follow it */
         const cam = C.fitPts(m.pts), n = m.names || [], z = n[n.length - 1];
@@ -133,14 +133,14 @@ export class Editor extends Component {
       } else if (!inside && S.free) {
         if (!shots[i].marks.length) shots[i].cam = { ...S.free }; else { i++; this.slot(shots, i, { name: m.kind === 'hl' ? C.names[m.keys[0]] : m.text || 'Shot ' + (shots.length + 1), cam: { ...S.free } }); }
       }
-      const s = shots[i], need = m.link ? 1.2 : { hl: 1.4, line: 2.8, point: .9, icon: .7 }[m.kind], held = s.set || shots.some((_, j) => j >= i && pinned(shots, j)); s.marks.push(m); let { secs } = s; /* a shot gets longer for what is put in it, unless somebody chose the time: then only if it does not fit */
+      const s = shots[i], need = m.link ? 1.2 : { hl: 1.4, line: 2.8, point: .9, icon: .7, area: .9 }[m.kind], held = s.set || shots.some((_, j) => j >= i && pinned(shots, j)); s.marks.push(m); let { secs } = s; /* a shot gets longer for what is put in it, unless somebody chose the time: then only if it does not fit */
       if (held) { if (!C.plan(shots)[i].m.every((w) => w[0] < s.secs - .44)) secs = Math.max(secs, Math.ceil(shortest(s, i, shots) * 2) / 2); } else if (!m.follow && (s.marks.length > 1 || secs < need + 1.5)) secs = Math.round((secs + need) * 2) / 2; if (secs !== s.secs) relength(shots, shots.map((q) => (q === s ? secs : q.secs)));
       return { sel: i, mark: m.id, pt: null, menu: null, draft: null, free: here ? S.free : null, tool: stay ? S.tool : 'move', then: () => {
         if (m.kind === 'point' || m.kind === 'icon') { const w = this.refs_.words; if (w) { w.focus(); w.select(); } } /* ready to type over */
         if (calm() || here) return; const P = C.plan(this.state.shots)[i], w = P.m[P.m.length - 1]; this.play(m.follow ? P.t0 : P.t0 + w[0], P.t0 + P.secs - .01); } };
     });
   }
-  used() { return this.state.shots.reduce((a, s) => a + s.marks.filter((m) => m.kind === 'hl').length, 0); }
+  used() { return this.state.shots.reduce((a, s) => a + s.marks.filter((m) => m.kind === 'hl' || m.kind === 'area').length, 0); }
   addHl(key, stay) { this.add({ kind: 'hl', name: hlName([key]), keys: [key], color: this.C.looks[this.state.look].hl[this.used() % 5], ...(litAround(this.state.shots, this.state.sel, key) ? { noname: true } : {}) }, stay); } /* the name of a province would lie on top of its country's name */
   setColour(color) { const id = this.state.mark; this.type('colour' + id, (shots) => alter(shots, id, (m) => { m.color = color; })); } /* from the Mac's colour picker, which sends every colour on the way */
   colour(key) { /* the Highlight tool: a click puts the colour on, another takes it off */
@@ -151,14 +151,14 @@ export class Editor extends Component {
   dropKey(key) { const m = this.cur(), keys = m.keys.filter((k) => k !== key); if (keys.length) this.tweak({ keys, name: hlName(keys) }); else this.removeMark(); }
   putIcon(ll, name) { const { icon } = this.state; this.add({ kind: 'icon', icon, text: name || '', name: 'Marker: ' + (name || this.C.icons[icon].n), lon: ll[0], lat: ll[1] }); }
   putLabel(ll, name) { const style = this.state.pstyle, text = name || 'Your words'; this.add({ kind: 'point', style, text, name: STYLES[style] + ': ' + text, lon: ll[0], lat: ll[1], rx: 52, ry: 44 }); }
-  setWords(v) { this.type('words', (shots) => alter(shots, this.state.mark, (m) => { m.text = v; m.name = m.kind === 'icon' ? 'Marker: ' + (v || this.C.icons[m.icon].n) : STYLES[m.style] + ': ' + (v || 'no words'); })); }
+  setWords(v) { this.type('words', (shots) => alter(shots, this.state.mark, (m) => { m.text = v; m.name = m.kind === 'area' ? areaName(m) : m.kind === 'icon' ? 'Marker: ' + (v || this.C.icons[m.icon].n) : STYLES[m.style] + ': ' + (v || 'no words'); })); }
   /* ---- what a thing does later: "Then..." ---- */
   placeNow(m) { const at = this.places(m), L = this.C.steps(this.state.shots, m).filter((z) => z.do === 'move' && z.t <= this.state.t), z = L[L.length - 1]; return at.find((p) => p.step === (z ? z.id : null)) || at[0]; } /* the place it has at the moment shown */
   places(m) { return m.kind !== 'icon' && m.kind !== 'point' ? [] : [{ step: null, lon: m.lon, lat: m.lat }, ...this.C.steps(this.state.shots, m).filter((z) => z.do === 'move').map((z) => ({ step: z.id, lon: z.lon, lat: z.lat }))]; }
   aim(what) { this.clean(); if (this.state.playing) this.stop(); const own = this.own(), sel = Math.max(own, this.state.sel); this.setState({ aim: { what, id: this.state.mark }, menu: null, video: false, draft: null, tool: 'move', pt: null, sel, ...(sel === this.state.sel ? {} : { t: this.endOf(sel) }) }); this.refs_.stage?.focus({ preventScroll: true }); }
   aimed(p) { /* the click that was asked for */
     const { aim, shots, look } = this.state, s = this.spot(p), h = this.under(p); this.clean(); this.setState({ aim: null }); if (!this.cur() || this.cur().id !== aim.id) return; const isle = (this.C.nature.find((r) => r[2] !== 'sea' && r[5] && inBox(r[5], s.ll) && r[5][2] - r[5][0] < 9) || [])[0]; /* a small island group, say */
-    if (aim.what === 'move') this.addStep('move', { lon: s.ll[0], lat: s.ll[1] });
+    if (aim.what === 'from') { this.tweak({ from: this.back(p) }); this.showMoment(this.own(), aim.id, .2); } else if (aim.what === 'move') this.addStep('move', { lon: s.ll[0], lat: s.ll[1] });
     else { const m = shots.flatMap((q) => q.marks).find((q) => q.id === aim.id), name = s.name || isle || (h.land ? h.name : '') || ''; const line = { kind: 'line', link: m.id, elbow: true, pts: [[nearLon(m.lon, s.ll[0]), m.lat], s.ll], names: ['', name], color: this.C.looks[look].text }; line.name = routeName(line); this.add(line); }
   }
   addStep(what, more = {}) {
@@ -173,22 +173,26 @@ export class Editor extends Component {
   }
   setStep(id, step, o, typing) { const put = (shots) => alter(shots, id, (m) => { m.then = (m.then || []).map((z) => (z.id === step ? { ...z, ...o } : z)); }); if (typing) this.type('step' + step + Object.keys(o)[0], put); else this.edit((x) => { const y = put(x); y.forEach((s, i) => { x[i] = s; }); }); }
   dropStep(id, step) { this.edit((x) => { x.forEach((s) => s.marks.forEach((m) => { if (m.id === id && m.then) { m.then = m.then.filter((z) => z.id !== step); if (!m.then.length) delete m.then; } })); return { step: null }; }); }
-  showStep(id, step) { if (!calm()) setTimeout(() => { if (this.dead || this.state.playing) return; const m = this.state.shots.flatMap((s) => s.marks).find((q) => q.id === id), z = m && this.C.steps(this.state.shots, m).find((q) => q.id === step); if (z) this.play(Math.max(0, z.t - .6), Math.min(z.t + LASTS[z.do] + .3, this.endOf(z.in))); }, 30); }
+  showStep(id, step) { if (!calm()) setTimeout(() => { if (this.dead || this.state.playing) return; const m = this.state.shots.flatMap((s) => s.marks).find((q) => q.id === id), z = m && this.C.steps(this.state.shots, m).find((q) => q.id === step); if (z) this.play(Math.max(0, z.t - .6), Math.min(z.t + lasts(m, z) + .3, this.endOf(z.in))); }, 30); }
   setStepAt(id, step, t, drag) { /* as setAt: seconds of the clip, and it stays in its shot */
     const m = this.state.shots.flatMap((s) => s.marks).find((q) => q.id === id), z = m && this.C.steps(this.state.shots, m).find((q) => q.id === step); if (!z) return null; const P = this.C.plan(this.state.shots), o = P[z.in], own = this.state.shots.findIndex((s) => s.marks.includes(m)), born = own === z.in ? o.m[this.state.shots[own].marks.indexOf(m)][0] : 0, most = o.secs - .1, at = Math.round(within(t - o.t0, born, most) * 100) / 100;
     this.setStep(id, step, { at }, drag); if (drag) { if (this.state.step !== step || this.state.mark !== id || this.state.sel !== z.in) this.setState({ mark: id, step, sel: z.in, pt: null, free: null, t: this.endOf(z.in) }); } else this.showStep(id, step);
     return t < o.t0 + born - .005 ? (born ? 'It only appears at ' + clock(o.t0 + born) + ' seconds.' : 'This shot starts at ' + clock(o.t0) + ' seconds.') : t > o.t0 + most + .005 ? 'This shot ends at ' + clock(o.t0 + o.secs) + ' seconds.' : null;
   }
-  setHow(v) { const id = this.state.mark, own = this.own(), others = this.others(); this.tweak(v === 'from' ? { how: v, src: (this.cur().src && others.find((m) => m.id === this.cur().src) ? this.cur() : { src: others[others.length - 1].id }).src } : { how: v || undefined, src: undefined }); this.showMoment(own, id, .3); }
+  setHow(v) { const id = this.state.mark, own = this.own(), others = this.others(); if (this.cur().kind === 'area') { this.tweak({ how: v || undefined, from: undefined }); this.showMoment(own, id, .2); return; } this.tweak(v === 'from' ? { how: v, src: (this.cur().src && others.find((m) => m.id === this.cur().src) ? this.cur() : { src: others[others.length - 1].id }).src } : { how: v || undefined, src: undefined }); this.showMoment(own, id, .3); }
   others() { const own = this.own(), id = this.state.mark; return this.state.shots.slice(0, own + 1).flatMap((s) => s.marks).filter((m) => m.kind === 'icon' && m.id !== id && m.src !== id); } /* markers this one can come out of */
   removeMark() { const id = this.state.mark; this.edit((x) => { x.forEach((s) => { s.marks = s.marks.filter((m) => m.id !== id); }); return { mark: null, pt: null }; }); }
 
   /* ---- routes ---- */
-  line() { const m = this.cur(); return m && m.kind === 'line' ? m : null; }
+  line() { const m = this.cur(); return m && m.pts ? m : null; } /* an area is changed in the same way: by its points */
   startRoute(ll, name) { this.clean(); this.setState({ ...this.rest(), tool: 'route', draft: { pts: [ll], names: [name || ''] } }); }
+  startArea(ll) { this.clean(); this.setState({ ...this.rest(), tool: 'area', draft: { pts: [ll], names: [''] } }); }
   addPoint(s) { const D = this.state.draft || { pts: [], names: [] }; this.hp = null; this.setState({ draft: { pts: D.pts.concat([s.ll]), names: D.names.concat([s.name]) } }); }
   backPoint() { const D = this.state.draft; this.hp = null; this.setState({ draft: D && D.pts.length > 1 ? { pts: D.pts.slice(0, -1), names: D.names.slice(0, -1) } : null }); }
-  finish() { const D = this.state.draft; if (!D || D.pts.length < 2) return; this.hp = null; const m = { kind: 'line', pts: D.pts, names: D.names, rider: this.state.rider || undefined }; m.name = routeName(m); this.add(m); }
+  finish() { const D = this.state.draft; if (!D || D.pts.length < (this.state.tool === 'area' ? 3 : 2)) return; this.hp = null; if (this.state.tool === 'area') { this.add({ kind: 'area', name: 'Area', pts: D.pts, color: this.C.looks[this.state.look].hl[this.used() % 5], ...(this.wet(D.pts) ? { over: 'sea' } : {}) }); return; } const m = { kind: 'line', pts: D.pts, names: D.names, rider: this.state.rider || undefined }; m.name = routeName(m); this.add(m); }
+  wet(pts) { /* is most of it water? Then it had better stay off the land */ const T = this.C.trace(FRAME, this.cam, { kind: 'area', pts }), x = T.map((q) => q[0]), y = T.map((q) => q[1]), b = [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; let sea = 0, all = 0; for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) { const p = [b[0] + (b[2] - b[0]) * i / 12, b[1] + (b[3] - b[1]) * j / 12]; if (!this.within(T, p)) continue; all++; if (!this.C.hit(FRAME, this.cam, p[0], p[1]).land) sea++; } return sea > all * .55; }
+  within(T, p) { let c = false; for (let i = 0, j = T.length - 1; i < T.length; j = i++) if ((T[i][1] > p[1]) !== (T[j][1] > p[1]) && p[0] < (T[j][0] - T[i][0]) * (p[1] - T[i][1]) / (T[j][1] - T[i][1]) + T[i][0]) c = !c; return c; }
+  areaAt(p) { return this.state.shots.slice(0, this.state.sel + 1).flatMap((s) => s.marks).filter((m) => m.kind === 'area' && m.pts.length > 2 && this.within(this.C.trace(FRAME, this.cam, m), p)).pop() || null; }
   nameStop(i, text) { this.type('stop' + i, (shots) => alter(shots, this.state.mark, (m) => { m.names = m.pts.map((_, j) => (j === i ? text : (m.names || [])[j] || '')); m.name = routeName(m); })); }
   moveStop(i, p) { /* to a city that was typed or picked */
     const id = this.state.mark, own = this.own(); this.type('stop' + i, (shots) => { const whole = this.whole(shots, id);
@@ -197,8 +201,8 @@ export class Editor extends Component {
   }
   whole(shots, id) { return shots.every((s) => s.marks.every((m) => m.id !== id || m.pts.every((q) => this.sees(s.cam, q)))); } /* if not, somebody chose to be closer: leave the view alone */
   keepInFrame(shots, own, id, alone) { const m = shots[own].marks.find((y) => y.id === id); if (!m || !(m.follow || (alone && shots[own].marks.length === 1)) || m.pts.every((q) => this.sees(shots[own].cam, q))) return shots; return shots.map((s, i) => (i === own ? { ...s, cam: this.C.fitPts(m.pts) } : s)); }
-  dropPoint(i) { this.edit((x) => { x.forEach((s) => s.marks.forEach((m) => { if (m.id !== this.state.mark) return; const n = m.pts.map((_, j) => (m.names || [])[j] || ''); setViews(m, viewsOf(m).filter((_, j) => j !== i)); m.pts = m.pts.filter((_, j) => j !== i); m.names = n.filter((_, j) => j !== i); m.name = routeName(m); })); return { pt: null }; }); }
-  removePart() { if (this.state.step) { this.dropStep(this.state.mark, this.state.step); return; } const m = this.line(); if (m && this.state.pt !== null && m.pts.length > 2) this.dropPoint(this.state.pt); else this.removeMark(); }
+  dropPoint(i) { this.edit((x) => { x.forEach((s) => s.marks.forEach((m) => { if (m.id !== this.state.mark) return; if (m.kind === 'area') { m.pts = m.pts.filter((_, j) => j !== i); return; } const n = m.pts.map((_, j) => (m.names || [])[j] || ''); setViews(m, viewsOf(m).filter((_, j) => j !== i)); m.pts = m.pts.filter((_, j) => j !== i); m.names = n.filter((_, j) => j !== i); m.name = routeName(m); })); return { pt: null }; }); }
+  removePart() { if (this.state.step) { this.dropStep(this.state.mark, this.state.step); return; } const m = this.line(); if (m && this.state.pt !== null && m.pts.length > (m.kind === 'area' ? 3 : 2)) this.dropPoint(this.state.pt); else this.removeMark(); }
   setRider(k) { const rider = k === 'none' ? '' : k, own = this.own(), id = this.state.mark; this.setState({ rider }); this.tweak({ rider: rider || undefined }); this.showMoment(own, id, 0); }
   showMoment(own, id, lead) { /* plays the moment something appears, to show what a change did */
     if (!calm()) setTimeout(() => { if (this.dead || this.state.playing) return; const P = this.C.plan(this.state.shots)[own], j = this.state.shots[own].marks.findIndex((x) => x.id === id); if (j >= 0) this.play(Math.max(0, P.t0 + P.m[j][0] - lead), P.t0 + P.m[j][0] + P.m[j][1] + .3); }, 30);
@@ -216,7 +220,7 @@ export class Editor extends Component {
   }
   nameShot(i, name) { this.edit((x) => { x[i].name = name; }); }
   halt() { if (this.state.playing) this.stop(); this.clean(); this.setState({ menu: null, video: false, draft: null, aim: null, tool: 'move' }); }
-  inkOf(m) { const K = this.C.looks[this.state.look]; return m.color || (m.kind === 'hl' ? K.hl[0] : m.kind === 'line' ? K.line : K.pen); }
+  inkOf(m) { const K = this.C.looks[this.state.look]; return m.color || (m.kind === 'hl' || m.kind === 'area' ? K.hl[0] : m.kind === 'line' ? K.line : K.pen); }
   /* Everything that happens in the clip, in order of shots: for the marks on the play bar and the lines on the cards.
      t: seconds of the clip. set: somebody typed or dragged it. fixed: starts with the camera, so it cannot be dragged */
   moments(P = this.C.plan(this.state.shots)) {
@@ -240,11 +244,11 @@ export class Editor extends Component {
   spot(p) { const c = near(this.cam, p); return c ? { ll: [c.lon, c.lat], name: c.name } : { ll: this.back(p), name: '' }; } /* a city if one is under the pointer, else that exact place */
   hitLine(m, p, r) {
     const T = this.C.trace(FRAME, this.cam, m); let b = null, bd = r;
-    for (let j = 1; j < T.length; j++) { const a = T[j - 1], c = T[j], dx = c[0] - a[0], dy = c[1] - a[1], t = within(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), x = a[0] + dx * t, y = a[1] + dy * t, d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; b = { seg: m.pts.length === 2 ? 0 : Math.floor((j - 1) * (m.pts.length - 1) / (T.length - 1)), x, y }; } }
+    for (let j = 1; j < T.length; j++) { const a = T[j - 1], c = T[j], dx = c[0] - a[0], dy = c[1] - a[1], t = within(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), x = a[0] + dx * t, y = a[1] + dy * t, d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; b = { seg: m.pts.length === 2 ? 0 : Math.floor((j - 1) * (m.pts.length - (m.kind === 'area' ? 0 : 1)) / (T.length - 1)), x, y }; } }
     return b;
   }
   live(m) { return (m.link && (this.shown || []).find((x) => x.id === m.id)) || m; } /* a line that hangs on a marker, as it lies now */
-  points(m) { const T = this.C.trace(FRAME, this.cam, this.live(m)), z = m.pts.length - 1; return m.pts.map((_, i) => T[Math.round(i * (T.length - 1) / z)]); } /* where a route's own points are on screen */
+  points(m) { const T = this.C.trace(FRAME, this.cam, this.live(m)), z = m.pts.length - (m.kind === 'area' ? 0 : 1); return m.pts.map((_, i) => T[Math.round(i * (T.length - 1) / z)]); } /* where a route's own points are on screen */
   hitPoint(m, p) { let b = -1, bd = 21; this.points(m).forEach((z, i) => { if (m.link && !i) return; const d = Math.hypot(z[0] - p[0], z[1] - p[1]); if (d < bd) { bd = d; b = i; } }); return b; }
   hitMark(p) { /* markers and labels by their picture or their words, then routes */
     const on = (this.shown || []).slice().reverse();
@@ -269,8 +273,9 @@ export class Editor extends Component {
     if (!S.playing && this.cam) {
       const m = S.tool === 'move' && this.line(), pulling = m && this.d && this.d.moved && this.d.id === m.id;
       const moves = S.tool === 'move' && this.cur() && this.places(this.cur()); if (moves && moves.length > 1) way = 'M' + moves.map((q) => this.px(q.lon, q.lat).slice(0, 2).map((v) => v.toFixed(1)).join(' ')).join('L');
+      if (m && m.kind === 'area') { way = 'M' + this.C.trace(FRAME, this.cam, m).map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L') + 'Z'; if (m.how === 'grow' && Array.isArray(m.from)) { const q = this.px(...m.from); way += this.ring(q[0], q[1], 14); } }
       if (m) this.points(m).forEach((p, i) => { if (m.link && !i) return; const end = m.rider && i === m.pts.length - 1; if (end && i !== S.pt) return; knobs += end ? this.ring(p[0], p[1], 27) + this.ring(p[0], p[1], 23) : this.ring(p[0], p[1], i === S.pt ? 13 : 9); });
-      if (pulling || (S.tool !== 'move' && S.tool !== 'highlight') || S.aim) dots(this.cam).forEach((d) => { cities += this.ring(d.x, d.y, 5); });
+      if ((pulling && m.kind !== 'area') || (S.tool !== 'move' && S.tool !== 'highlight' && S.tool !== 'area') || (S.aim && S.aim.what !== 'from')) dots(this.cam).forEach((d) => { cities += this.ring(d.x, d.y, 5); });
       if (S.free && S.tool === 'move' && !this.looking()) { /* where the camera was, and an arrow to where it is now */
         const o = { ...S.shots[S.sel].cam, tilt: 0 }, q = [[2, 2], [1278, 2], [1278, 718], [2, 718]].map((z) => { const l = this.back(z, o); return this.px(l[0], l[1]); }), z = this.px(o.lon, o.lat); frame = 'M' + q.map((w) => w[0].toFixed(1) + ' ' + w[1].toFixed(1)).join('L') + 'Z';
         const dx = 640 - z[0], dy = 360 - z[1], L = Math.hypot(dx, dy); if (L > 70) { const ux = dx / L, uy = dy / L; frame += `M${z[0]} ${z[1]}L640 360M${640 - ux * 22 - uy * 14} ${360 - uy * 22 + ux * 14}L640 360L${640 - ux * 22 + uy * 14} ${360 - uy * 22 - ux * 14}`; }
@@ -289,19 +294,20 @@ export class Editor extends Component {
   move = (e) => {
     if (!this.cam || this.state.playing) return; const S = this.state, p = this.at(e), d = this.d;
     if (d) { this.drag(d, p); return; } if (S.menu) return;
-    const tool = S.tool, city = (tool === 'move' && !S.aim) || tool === 'highlight' ? null : near(this.cam, p), mark = tool === 'move' && !S.aim && (this.hitGhost(p) || this.hitMark(p)), L = tool === 'move' && !S.aim && !(mark && mark.kind === 'icon' && this.line() && this.line().link === mark.id) && this.line(); let cur = tool === 'move' && !S.aim ? 'grab' : 'crosshair', knob = '';
+    const tool = S.tool, city = (tool === 'move' && !(S.aim && S.aim.what !== 'from')) || tool === 'highlight' || tool === 'area' ? null : near(this.cam, p), mark = tool === 'move' && !S.aim && (this.hitGhost(p) || this.hitMark(p)), L = tool === 'move' && !S.aim && !(mark && mark.kind === 'icon' && this.line() && this.line().link === mark.id) && this.line(); let cur = tool === 'move' && !S.aim ? 'grab' : 'crosshair', knob = '';
     if (L) { const on = this.hitPoint(L, p) >= 0, h = !on && this.hitLine(this.live(L), p, 14); if (on || h) cur = 'move'; if (h) knob = this.ring(h.x, h.y, 8); } if (mark && cur === 'grab') cur = 'pointer'; this.path('knob', knob);
-    const h = this.under(p), quiet = mark || knob || cur === 'move' || tool === 'route', part = tool === 'highlight' && S.parts, key = part ? h.state && h.state.key : h.key, name = part ? h.state && h.state.name : h.name;
+    const h = this.under(p), quiet = mark || knob || cur === 'move' || tool === 'route' || tool === 'area', part = tool === 'highlight' && S.parts, key = part ? h.state && h.state.key : h.key, name = part ? h.state && h.state.name : h.name;
     if (tool === 'highlight') cur = key ? 'pointer' : 'default';
     const k = (tool === 'highlight' || tool === 'move') && !quiet ? key : null; if (k !== this.hk) { this.hk = k; this.path('hover', k ? this.C.outline(FRAME, this.cam, k) : ''); }
     this.tip((city && city.name) || (quiet ? '' : name), p); this.refs_.stage.style.cursor = cur;
-    if (S.draft) { this.hp = this.spot(p).ll; if (!this.hq) this.hq = requestAnimationFrame(() => { this.hq = 0; if (this.state.draft) this.draw(); }); }
+    if (S.draft) { this.hp = tool === 'area' ? this.back(p) : this.spot(p).ll; if (!this.hq) this.hq = requestAnimationFrame(() => { this.hq = 0; if (this.state.draft) this.draw(); }); }
   };
   drag(d, p) {
     if (!d.moved) { if (Math.hypot(p[0] - d.p[0], p[1] - d.p[1]) < 6) return; d.moved = true; this.clean(); this.setState({ menu: null, video: false, ...(d.id ? { ...this.memory(), mark: d.id, ...(d.off ? { step: d.step || null } : {}) } : {}) }); }
     if (d.id) {
       if (d.off) { const q = this.back([p[0] + d.off[0], p[1] + d.off[1]]); this.setState((st) => ({ shots: tidy(alter(copyShots(st.shots), d.id, (m) => { if (d.step) m.then = m.then.map((z) => (z.id === d.step ? { ...z, lon: q[0], lat: q[1] } : z)); else { m.lon = q[0]; m.lat = q[1]; } })) })); return; }
-      const s = this.spot(p), put = d.ins !== undefined; this.tip(s.name, p); if (put) { d.pt = d.ins + 1; delete d.ins; } /* pulling the line itself adds a point */
+      const area = this.cur() && this.cur().kind === 'area', s = area ? { ll: this.back(p), name: '' } : this.spot(p), put = d.ins !== undefined; this.tip(s.name, p); if (put) { d.pt = d.ins + 1; delete d.ins; } /* pulling the line itself adds a point */
+      if (area) { this.setState((st) => ({ pt: d.pt, shots: alter(st.shots, d.id, (m) => { const pts = m.pts.slice(); if (put) pts.splice(d.pt, 0, null); pts[d.pt] = [nearLon(s.ll[0], pts[d.pt ? d.pt - 1 : 1][0]), s.ll[1]]; m.pts = pts; }) })); return; }
       if (d.own === undefined) { const m = this.cur(), n = put ? '' : (m.names || [])[d.pt] || ''; d.own = n && !cityAt(n, m.pts[d.pt]) ? n : ''; } /* a name you typed yourself stays; the name of a city changes with the city */
       this.setState((st) => ({ pt: d.pt, shots: alter(st.shots, d.id, (m) => {
         const pts = m.pts.slice(), names = m.pts.map((_, j) => (m.names || [])[j] || ''); const was = pts[d.pt]; if (put) { const v = viewsOf(m); v.splice(d.pt, 0, null); pts.splice(d.pt, 0, null); names.splice(d.pt, 0, ''); setViews(m, v); }
@@ -315,7 +321,7 @@ export class Editor extends Component {
     if (d.had && S.tool === 'move') { this.clean(); this.setState({ menu: null, video: false }); return; }
     if (S.aim) { this.aimed(p); return; } if (d.ghost) { this.setState({ step: d.step, menu: null }); return; }
     if (S.tool === 'highlight') { const h = this.under(p), key = S.parts ? h.state && h.state.key : h.key; if (key) { this.clean(); this.colour(key); } return; }
-    if (S.tool === 'route') { const now = performance.now(), twice = this.last && now - this.last.t < 380 && Math.hypot(this.last.p[0] - p[0], this.last.p[1] - p[1]) < 10; this.last = { t: now, p }; if (twice) this.finish(); else this.addPoint(this.spot(p)); return; }
+    if (S.tool === 'route' || S.tool === 'area') { const now = performance.now(), twice = this.last && now - this.last.t < 380 && Math.hypot(this.last.p[0] - p[0], this.last.p[1] - p[1]) < 10; this.last = { t: now, p }; if (twice) this.finish(); else this.addPoint(S.tool === 'area' ? { ll: this.back(p), name: '' } : this.spot(p)); return; }
     if (S.tool === 'marker') { const s = this.spot(p); this.putIcon(s.ll, s.name); return; }
     if (S.tool === 'label') { const s = this.spot(p), h = this.under(p); this.putLabel(s.ll, this.wordsFor(s.ll, h, s.name)); return; }
     if (d.pt !== undefined) { this.pickPoint(d.pt); return; }
@@ -323,7 +329,7 @@ export class Editor extends Component {
   };
   leave = () => { if (this.d || this.state.menu) return; this.clean(); this.hp = null; if (this.state.draft) this.draw(); };
   pickPoint(pt) { this.setState({ pt }, () => setTimeout(() => this.refs_.stopIn?.focus(), 30)); }
-  showMenu(p) { const h = this.under(p); this.tip(''); this.path('hover', h.key ? this.C.outline(FRAME, this.cam, h.key) : ''); this.setState({ menu: { x: p[0], y: p[1], h, city: near(this.cam, p) }, video: false }); }
+  showMenu(p) { const h = this.under(p); this.tip(''); this.path('hover', h.key ? this.C.outline(FRAME, this.cam, h.key) : ''); this.setState({ menu: { x: p[0], y: p[1], h, city: near(this.cam, p), area: this.areaAt(p) }, video: false }); }
   wordsFor(ll, h, city) { const at = this.looked; return city || (at && inBox(at.box, ll) && at.name) || h.name || (seaAt(ll) || {}).name; } /* what a label here is probably about: a city, the sea or desert that was just looked up, the country, or the water */
   setTool(tool) { this.clean(); this.hp = null; if (this.state.playing) this.stop(); this.refs_.stage.style.cursor = tool === 'move' ? 'grab' : 'crosshair'; this.setState({ tool, draft: null, mark: null, pt: null, step: null, aim: null, menu: null, video: false }); }
 

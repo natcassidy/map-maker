@@ -26,6 +26,8 @@ export const timed = (m) => typeof m.at === 'number' && !m.follow;
 export const clock = (t) => { const x = Math.round(t * 100) / 100; return Math.abs(x * 10 - Math.round(x * 10)) < 1e-6 ? x.toFixed(1) : x.toFixed(2); };
 /* ---- what a thing does after it has appeared: `then`, a list of steps with one time each. The list is replaced and never changed in place, or Undo would lose it ---- */
 export const LASTS = { move: 1.2, color: .6, pulse: 1.6, away: .5 }; /* as in the engine */
+export const lasts = (m, z) => (z.do === 'away' && m.kind === 'area' && m.how === 'grow' ? 1.2 : LASTS[z.do]); /* that one shrinks back */
+export const areaName = (m) => (m.text ? 'Area: ' + m.text : 'Area');
 export const DOES = { move: 'moves', color: 'changes colour', pulse: 'pulses', away: 'goes away' };
 const stepsIn = (all, shot) => all.flatMap((s) => s.marks).flatMap((m) => (m.then || []).filter((z) => z.shot === shot.id));
 /* does anything in this shot have a time that must not shift? */
@@ -46,7 +48,7 @@ export const seconds = (text) => Math.round(parseFloat(String(text).replace(',',
 /* the shortest a shot can be and still look good */
 export const shortest = (s, i, all) => {
   const lead = i ? (s.marks.some((m) => m.follow) ? 2.4 + s.marks.reduce((a, m) => a + (m.follow && m.views ? m.views.filter(Boolean).length : 0), 0) : 1.5) : .2, tail = i ? .4 : 0; let t = lead, most = Math.max(i ? 1.5 : .8, lead + tail);
-  s.marks.forEach((m) => { if (timed(m)) { most = Math.max(most, m.at + .5); t = Math.max(lead, m.at + .5); } else { t += m.when === 'moving' ? .3 : { hl: 1, line: 1.6, point: .8, icon: .6 }[m.kind]; most = Math.max(most, t + tail); } }); if (all) stepsIn(all, s).forEach((z) => { most = Math.max(most, z.at + LASTS[z.do] + .1); }); return Math.round(most * 100) / 100;
+  s.marks.forEach((m) => { if (timed(m)) { most = Math.max(most, m.at + .5); t = Math.max(lead, m.at + .5); } else { t += m.when === 'moving' ? .3 : { hl: 1, line: 1.6, point: .8, icon: .6, area: 1 }[m.kind]; most = Math.max(most, t + tail); } }); if (all) stepsIn(all, s).forEach((z) => { most = Math.max(most, z.at + LASTS[z.do] + .1); }); return Math.round(most * 100) / 100;
 };
 /* Gives the shots new lengths. A thing with a typed time stays at that moment of the clip, as long as its shot is still on then; if not, it moves along with its shot. Changes the shots it is given */
 export function relength(shots, secs) {
@@ -173,7 +175,7 @@ export function swap(map, from, to) {
     const c = go(s.cam.lon, s.cam.lat), cam = { lon: c[0], lat: limit(down(c[1]), -62, 76), deg: s.cam.deg * z };
     return { ...base, cam, marks: s.marks.map((m) => {
       if (m.then && m.then.some((z) => z.do === 'move')) m = { ...m, then: m.then.map((z) => { if (z.do !== 'move') return z; const p = go(z.lon, z.lat); return { ...z, lon: p[0], lat: down(p[1]) }; }) }; /* where it goes moves along with the picture */
-      if (about(m)) return change(m); if (m.link) { const at = m.pts.map((p) => go(p[0], p[1])); return { ...m, pts: at.map((p) => [p[0], down(p[1])]) }; } if (m.kind === 'hl' || m.kind === 'line' || inView(cam, m)) return m;
+      if (about(m)) return change(m); if (m.link || m.kind === 'area') { const at = (p) => { const n = go(p[0], p[1]); return [n[0], down(n[1])]; }; if (m.text) came.push(m.text); return { ...m, pts: m.pts.map(at), ...(Array.isArray(m.from) ? { from: at(m.from) } : {}) }; } if (m.kind === 'hl' || m.kind === 'line' || inView(cam, m)) return m;
       const q = go(m.lon, m.lat); if (m.text) came.push(m.text); return { ...m, lon: q[0], lat: down(q[1]) }; /* out of sight now: it moves along, to be put right by hand */
     }) };
   });

@@ -67,7 +67,7 @@ When easy and powerful conflict, easy wins.
 | `engine/engine.js` | The real map drawing engine, from stage 1. No dependencies |
 | `engine/data/` | Finished map data the engine reads. Built by `tools/`, so do not edit by hand |
 | `engine/fonts/` | Montserrat and Barlow, packaged |
-| `clips/*.json` | Eight test clips, and one clip in each look (`look-*.json`), in the format under "How a map is stored". `6-hormuz.json` has typed times, a fade and names of seas. `7-french-claim.json` and `8-front-line.json` have markers that fly in, move and pulse |
+| `clips/*.json` | Ten test clips, and one clip in each look (`look-*.json`), in the format under "How a map is stored". `6-hormuz.json` has typed times, a fade and names of seas. `7-french-claim.json` and `8-front-line.json` have markers that fly in, move and pulse. `9-dash-line.json` and `10-rise-and-fall.json` have areas |
 | `tools/export.py` | Clip to PNG frames to MP4. Also live preview and stills |
 | `tools/check_clip.py`, `tools/check_see_through.py`, `tools/check_geo.py` | Checks for finished videos and for map data |
 | `tools/fetch_data.py`, `build_geo.py`, `build_relief.py` | Rebuild `engine/data/` from the originals |
@@ -116,12 +116,13 @@ Do not reopen these without asking the owner.
 - **A clip is a row of shots.** No tracks, no keyframes, no easing curves and no layers panel. The play bar shows the shots and the moment each thing happens, and both can be dragged (30 December 2026). That is as far as it goes.
 - **What a thing does later is a list of steps, one time each** ("Then...": move, change colour, pulse, go away). No end times, no durations, no curves. Added on 30 December 2026 with the owner's list.
 - **Each thing may have one typed time,** "Appears at 5.5 seconds", to match a voiceover. The owner agreed to this on 28 December 2026. It is one number, not the start of a timeline: do not add an end time, a duration or a second one.
-- **Five visible tools:** Move, Highlight, Route, Marker, Label. Clicking the map with Move opens a short menu offering the same things.
+- **Six visible tools:** Move, Highlight, Area, Route, Marker, Label (Area was added on 30 December 2026, with the owner's list). Clicking the map with Move opens a short menu offering the same things.
 - **Moving the map never changes the clip by itself.** The app offers "Pan to here" (or "Zoom in to here"), "Change this shot" and "Go back". Play and Make video would leave the new view out, so they ask first (an agent added that, because the owner lost a zoom that way twice; the owner has not commented on it).
 - **Each stop of a route may have a view of its own,** when the camera follows that route: "Zoom at each stop". The owner asked for finer control of the zoom at each step on 28 December 2026. It is one view for each named stop, and the app works out the time between them. It is not the start of keyframes.
 - **The dashed arrow that shows where the camera will go stays.** The owner asked what it was, and said to leave it.
 - **The camera is never completely still.** It drifts gently, and tilts when close in. There are no sliders for this, only "Flat and still" on each shot.
 - **Paper texture and folds belong to the map,** so they move and scale with it. They must never stick to the screen.
+- **Areas are clicked round their edge, point by point,** as a route is. Freehand drawing stays out.
 - **Routes are placed by hand.** They do not follow roads or railways.
 - **Length is typed in seconds** to match a voiceover. Two spare seconds are added at the end, outside that number.
 - **Five looks:** Documentary, Field notes, After dark, Newsprint, Clean. New maps start in Documentary; the four examples keep theirs. Excerpt has only the last four.
@@ -144,6 +145,10 @@ Out of scope for this version: Windows, mobile, a web version, accounts, vertica
       { id, kind: 'hl',    keys: [countryKey], color, noname },   // noname: its names stay off the map
       { id, kind: 'line',  pts: [[lon, lat]], names: [stopName or ''], views: [{ lon, lat, deg } or null], rider, follow, dash, straight, color },
       { id, kind: 'icon',  icon, img, text, lon, lat, size, color },
+      { id, kind: 'area',  pts: [[lon, lat]], text, color,
+        over: 'sea' | 'land', edge: 'line',            // missing: everywhere, and a soft edge
+        how: 'spread' | 'grow' | 'sweep',              // missing: fades in. A sweep leaves nothing behind
+        from: 'n' | 'e' | 's' | 'w' | [lon, lat] },    // where it starts. Missing: the north, or its middle
       { id, kind: 'point', style: 'label' | 'circle' | 'arrow', text, lon, lat, rx, ry, color }
     ]
 } ] }
@@ -161,7 +166,7 @@ then: [
   { id, do: 'move',  shot: shotId, at, lon, lat },   // 1.2 s. Markers and labels
   { id, do: 'color', shot: shotId, at, color },      // a flash, then the new colour, 0.6 s
   { id, do: 'pulse', shot: shotId, at },             // a pale ring, twice. Markers and highlights
-  { id, do: 'away',  shot: shotId, at },             // half a second
+  { id, do: 'away',  shot: shotId, at },             // half a second. An area that grew shrinks back in 1.2 s, with `until` too
 ]
 ```
 
@@ -178,7 +183,7 @@ A `line` may have `glow: true`, and one that hangs on a marker has `link: markId
 
 If `color` is missing, the look's default colour is used. `img` is the user's own picture: a 512 x 512 copy, written into the map file itself.
 
-On disk each map is `Maps/<id>.json`: the fields above, plus `format: 4`, `id`, `changed` (a date) and, for the four samples, `example: true`. If you change the format, raise the number and keep reading the old one. Format 1 had no `borders`, `set`, `seas`, `at` or `'auto'`, format 2 no `views`, format 3 none of `then`, `how`, `src`, `shape`, `link`, `elbow` and `glow`. All are read as they are.
+On disk each map is `Maps/<id>.json`: the fields above, plus `format: 4`, `id`, `changed` (a date) and, for the four samples, `example: true`. If you change the format, raise the number and keep reading the old one. Format 1 had no `borders`, `set`, `seas`, `at` or `'auto'`, format 2 no `views`, format 3 no areas and none of `then`, `how`, `src`, `shape`, `link`, `elbow` and `glow`. All are read as they are.
 
 ## The app
 
@@ -340,6 +345,7 @@ Things that will catch you out:
 - **Things fade out over half a second** (`FADE`) after the shot that removes them starts. While that lasts, `render` draws the frame twice, with and without them, and mixes the two. That is right for see-through too.
 - **Disputed land is cut out of its country in the data,** as pieces that share their borders with it. `settle` joins them to whoever gets them, so no line shows inside.
 - **`frame` puts the place, colour and ring of the moment into the copy of a mark that it hands to `render`** (`act`), so that `render` stays simple: `ring` is how far a pulse has got, `shift` how far from its place a marker still is while it flies in, `tone` the settled colour, by which the ink of a name is chosen.
+- **Areas lie on the ground** (`drawAreas`): over the land's colours, under the outlines of highlights, and before the tilt. Only when a clip shows one are colours and outlines of highlights drawn apart (`lights`), so clips without areas stay as they were. Soft edges are worked out on a sheet about a third as large. They use plain see-through colour, not a blend with the map, or the see-through video would look different.
 - **Names keep clear of every place a marker goes to in that shot** (`everywhere`), or they would jump when it moves.
 - **Names stay put on the map.** Their place is worked out from the shot's resting camera, never from the moving one, and all names of a shot at once in a fixed order (`plot`). Otherwise two drawing windows could disagree, and names would flicker in the video.
 - **The name of a highlighted country stays where it was first written while it can be read there.** After a big zoom out, or when the camera leaves it behind, it fades and comes back in the best place of the new shot (`stands`).
