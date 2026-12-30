@@ -1,7 +1,7 @@
 /* The right-hand side: whatever can be set for the thing that is picked, and nothing else. */
 import { Art, Cross, LABELS, Line, TOOLS } from './icons.jsx';
 import { PlaceInput } from './PlaceInput.jsx';
-import { clock, seconds, STYLES, timed, viewsOf } from './maps.js';
+import { clock, ownColours, seconds, STYLES, timed, viewsOf } from './maps.js';
 import { Claims } from './Borders.jsx';
 import { useState } from 'react';
 
@@ -42,16 +42,18 @@ async function smaller(file) {
 }
 
 function Mark({ ed, m }) {
-  const K = ed.C.looks[ed.state.look], own = ed.own(), shots = ed.state.shots, others = K.hl.filter((_, i) => i !== 1).slice(0, 4), pal = m.kind === 'hl' ? K.hl : [m.kind === 'line' ? K.line : K.pen, ...others], hex = m.color || pal[0];
+  const K = ed.C.looks[ed.state.look], own = ed.own(), shots = ed.state.shots, others = K.hl.filter((_, i) => i !== 1).slice(0, 4), pal = m.kind === 'hl' ? K.hl : [m.kind === 'line' ? K.line : K.pen, ...others], hex = m.color || pal[0], mine = ownColours(shots, ed.C.looks);
   const image = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const img = await smaller(f); if (ed.cur() && ed.cur().id === m.id) ed.tweak({ img }); } catch { ed.props.onTrouble('That picture could not be opened. Try a JPG or PNG.'); } };
   return (<>
     {m.kind === 'icon' && <><Icons ed={ed} m={m} /><label className="own">{m.img && <img src={m.img} alt="" style={{ background: hex }} />}{m.img ? 'Change my image' : 'Use my own image'}<input type="file" accept="image/*" aria-label="Use my own image" onChange={image} /></label></>}
     {m.kind === 'point' && <Styles ed={ed} m={m} />}
     {(m.kind === 'icon' || m.kind === 'point') && <label className="field">Words<input ref={ed.r('words')} type="text" data-map="" maxLength={32} value={m.text || ''} onChange={(e) => ed.setWords(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }} /></label>}
     {m.kind === 'line' && <Route ed={ed} m={m} />}
-    <div className="swatches">{pal.map((c, i) => <button type="button" key={c + i} aria-label={'Colour ' + (i + 1)} aria-pressed={hex === c} onClick={() => ed.tweak({ color: m.kind !== 'hl' && !i ? undefined : c })}><span style={{ background: c }} /></button>)}</div>
+    <div className="colours"><div className="swatches">{pal.map((c, i) => <button type="button" key={c + i} aria-label={'Colour ' + (i + 1)} aria-pressed={hex === c} onClick={() => ed.tweak({ color: m.kind !== 'hl' && !i ? undefined : c })}><span style={{ background: c }} /></button>)}</div>
+      <div className="mix"><label className={pal.includes(hex) ? '' : 'on'}><input type="color" aria-label="Other colour" value={hex} onChange={(e) => ed.setColour(e.target.value.toUpperCase())} />Other colour</label>{mine.length > 0 && <div className="swatches small">{mine.map((c) => <button type="button" key={c} aria-label={'Your colour ' + c} aria-pressed={hex === c} onClick={() => ed.tweak({ color: c })}><span style={{ background: c }} /></button>)}</div>}</div></div>
     {m.kind === 'icon' && <div className="sizes">{[['Small', .72], ['Medium', 1], ['Large', 1.45]].map(([n, z]) => <Pick key={n} on={(m.size || 1) === z} onClick={() => ed.tweak({ size: z })}>{n}</Pick>)}</div>}
     {m.kind === 'hl' && <div className="group"><span className="head">In this colour</span><div className="members">{m.keys.map((k) => <button type="button" key={k} aria-label={'Remove ' + ed.C.names[k]} onClick={() => ed.dropKey(k)}>{ed.C.names[k]}<Cross /></button>)}</div></div>}
+    {m.kind === 'hl' && <Tick checked={!m.noname} onChange={(e) => ed.tweak({ noname: e.target.checked ? undefined : true })}>{m.keys.length > 1 ? 'Show names' : 'Show the name'}</Tick>}
     {m.kind === 'line' && <div><Tick checked={!!m.follow} onChange={(e) => ed.tweak({ follow: e.target.checked || undefined, when: e.target.checked ? 'moving' : 'after' })}>Camera follows it</Tick><Tick checked={!!m.dash} onChange={(e) => ed.tweak({ dash: e.target.checked || undefined })}>Dashed</Tick></div>}
     {!m.follow && <When ed={ed} m={m} own={own} />}
     {own < shots.length - 1 && <label className="field">Goes away<select value={m.until === undefined ? 'end' : String(m.until)} onChange={(e) => ed.tweak({ until: e.target.value === 'end' ? undefined : +e.target.value })}><option value="end">Never, it stays to the end</option>{shots.map((s, i) => (i > own ? <option key={s.id} value={i}>When {s.name} starts</option> : null))}</select></label>}
@@ -100,6 +102,6 @@ function Shot({ ed }) {
     <Tick checked={!!(s.names && s.names.length)} onChange={(e) => ed.shotSet({ names: e.target.checked ? 'auto' : [] })}>Names of countries<small>Small, wherever there is room.</small></Tick>
     <Tick checked={!!s.seas} onChange={(e) => ed.shotSet({ seas: e.target.checked || undefined })}>Names of seas</Tick>
     <div className="shotdo"><button type="button" className="quiet" disabled={S.sel === 0} onClick={() => ed.moveShot(-1)}>Move earlier</button><button type="button" className="quiet" disabled={S.sel === last} onClick={() => ed.moveShot(1)}>Move later</button><button type="button" className="quiet" disabled={!last} onClick={() => ed.removeShot()}>Delete shot</button></div>
-    <div className="looks"><h3>Look of the whole map</h3><div>{['field', 'night', 'news', 'clean'].map((k) => <button type="button" key={k} aria-pressed={S.look === k} onClick={() => ed.setLook(k)}><img src={`/assets/look-${k}.jpg`} alt="" />{ed.C.looks[k].name}</button>)}</div></div>
+    <div className="looks"><h3>Look of the whole map</h3><div>{['doc', 'field', 'night', 'news', 'clean'].map((k) => <button type="button" key={k} aria-pressed={S.look === k} onClick={() => ed.setLook(k)}><img src={`/assets/look-${k}.jpg`} alt="" />{ed.C.looks[k].name}</button>)}</div></div>
   </>);
 }

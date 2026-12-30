@@ -1,0 +1,259 @@
+{
+ "name": "Video 6: Trade routes",
+ "look": "doc",
+ "borders": {},
+ "shots": [
+  {
+   "id": 177,
+   "name": "The routes begin",
+   "secs": 4.5,
+   "set": "shot",
+   "cam": {
+    "lon": 113.5,
+    "lat": 18.6,
+    "deg": 34
+   },
+   "names": [],
+   "seas": true,
+   "marks": [
+    {
+     "id": 175,
+     "kind": "line",
+     "pts": [
+      [
+       118.6,
+       24.8
+      ],
+      [
+       114,
+       20.5
+      ],
+      [
+       108.6,
+       15.95
+      ],
+      [
+       109.6,
+       13.2
+      ]
+     ],
+     "names": [
+      "Quanzhou",
+      "",
+      "Hoi An",
+      ""
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": false,
+     "color": "#E8A91C",
+     "name": "Trade route",
+     "when": "after",
+     "at": 0.3
+    },
+    {
+     "id": 176,
+     "kind": "line",
+     "pts": [
+      [
+       118.6,
+       24.8
+      ],
+      [
+       119.4,
+       19.5
+      ],
+      [
+       120.9,
+       14.6
+      ]
+     ],
+     "names": [
+      "",
+      "",
+      "Manila"
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": false,
+     "color": "#E8A91C",
+     "name": "Trade route",
+     "when": "after",
+     "at": 1.1
+    }
+   ]
+  },
+  {
+   "id": 183,
+   "name": "Down to Southeast Asia",
+   "secs": 7,
+   "set": "shot",
+   "cam": {
+    "lon": 111,
+    "lat": 8,
+    "deg": 62
+   },
+   "names": [],
+   "seas": true,
+   "marks": [
+    {
+     "id": 178,
+     "kind": "line",
+     "pts": [
+      [
+       109.6,
+       13.2
+      ],
+      [
+       107.5,
+       8.5
+      ],
+      [
+       104.3,
+       2.2
+      ],
+      [
+       102.2,
+       2.2
+      ]
+     ],
+     "names": [
+      "",
+      "",
+      "",
+      "Malacca"
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": false,
+     "color": "#E8A91C",
+     "name": "Trade route",
+     "when": "after",
+     "at": 0.6
+    },
+    {
+     "id": 179,
+     "kind": "line",
+     "pts": [
+      [
+       107.5,
+       8.5
+      ],
+      [
+       102.8,
+       9.2
+      ],
+      [
+       100.6,
+       13.4
+      ]
+     ],
+     "names": [
+      "",
+      "",
+      "Ayutthaya"
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": false,
+     "color": "#E8A91C",
+     "name": "Trade route",
+     "when": "after",
+     "at": 1.5
+    },
+    {
+     "id": 180,
+     "kind": "line",
+     "pts": [
+      [
+       120.9,
+       14.6
+      ],
+      [
+       118,
+       9.5
+      ],
+      [
+       115,
+       5
+      ]
+     ],
+     "names": [
+      "",
+      "",
+      "Brunei"
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": false,
+     "color": "#E8A91C",
+     "name": "Trade route",
+     "when": "after",
+     "at": 2
+    },
+    {
+     "id": 181,
+     "kind": "line",
+     "pts": [
+      [
+       104.3,
+       2.2
+      ],
+      [
+       106.3,
+       -2.5
+      ],
+      [
+       106.9,
+       -6
+      ]
+     ],
+     "names": [
+      "",
+      "",
+      "Batavia"
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": false,
+     "color": "#E8A91C",
+     "name": "Trade route",
+     "when": "after",
+     "at": 2.8
+    },
+    {
+     "id": 182,
+     "kind": "line",
+     "pts": [
+      [
+       115,
+       5
+      ],
+      [
+       110,
+       3
+      ],
+      [
+       104.3,
+       2.2
+      ]
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": false,
+     "color": "#E8A91C",
+     "name": "Trade route",
+     "when": "after",
+     "at": 3.4
+    }
+   ]
+  }
+ ]
+}

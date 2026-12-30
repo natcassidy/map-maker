@@ -41,7 +41,7 @@ def open_page(p, port):
         except Exception as e: err = e
     else: raise SystemExit(f"Could not start Chrome. Run: playwright install chromium\n{err}")
     pg = b.new_page(); pg.on("pageerror", lambda e: print("page error:", e, file=sys.stderr))
-    pg.goto(f"http://127.0.0.1:{port}/engine/?export"); pg.evaluate("loaded"); return b, pg
+    pg.goto(f"http://127.0.0.1:{port}/engine/?export"); pg.evaluate("loaded"); pg.evaluate("MapCore.loadStates('data')"); return b, pg
 
 
 SETUP = """async ([clip, w, h, clear]) => { window.shots = clip.shots; window.look = clip.look; window.borders = clip.borders; window.clear = clear; await MapCore.fonts(clip.shots);

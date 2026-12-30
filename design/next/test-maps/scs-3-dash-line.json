@@ -1,0 +1,301 @@
+{
+ "name": "Video 3: The dash line",
+ "look": "doc",
+ "borders": {},
+ "shots": [
+  {
+   "id": 124,
+   "name": "China",
+   "secs": 3,
+   "set": "shot",
+   "cam": {
+    "lon": 112,
+    "lat": 24,
+    "deg": 58
+   },
+   "names": [],
+   "seas": true,
+   "marks": [
+    {
+     "id": 123,
+     "kind": "hl",
+     "keys": [
+      "CHN"
+     ],
+     "color": "#7A2E27",
+     "name": "Highlight",
+     "when": "after",
+     "at": 0.2
+    }
+   ]
+  },
+  {
+   "id": 139,
+   "name": "The dash line",
+   "secs": 8,
+   "set": "shot",
+   "cam": {
+    "lon": 114.2,
+    "lat": 13.2,
+    "deg": 42
+   },
+   "names": [],
+   "seas": true,
+   "marks": [
+    {
+     "id": 125,
+     "kind": "hl",
+     "keys": [
+      "VNM"
+     ],
+     "color": "#2F5E4C",
+     "name": "Highlight",
+     "when": "after",
+     "at": 0.1
+    },
+    {
+     "id": 126,
+     "kind": "hl",
+     "keys": [
+      "PHL"
+     ],
+     "color": "#5E3460",
+     "name": "Highlight",
+     "when": "after",
+     "at": 0.1
+    },
+    {
+     "id": 127,
+     "kind": "hl",
+     "keys": [
+      "MYS"
+     ],
+     "color": "#33427E",
+     "name": "Highlight",
+     "when": "after",
+     "at": 0.1
+    },
+    {
+     "id": 128,
+     "kind": "hl",
+     "keys": [
+      "BRN"
+     ],
+     "color": "#5B7F35",
+     "name": "Highlight",
+     "when": "after",
+     "at": 0.1
+    },
+    {
+     "id": 129,
+     "kind": "hl",
+     "keys": [
+      "TWN"
+     ],
+     "color": "#94801F",
+     "name": "Highlight",
+     "when": "after",
+     "at": 0.1
+    },
+    {
+     "id": 130,
+     "kind": "line",
+     "pts": [
+      [
+       121.3,
+       20.8
+      ],
+      [
+       121.9,
+       21.8
+      ]
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": true,
+     "color": "#D8342A",
+     "name": "Dash 1",
+     "when": "after",
+     "at": 1.6
+    },
+    {
+     "id": 131,
+     "kind": "line",
+     "pts": [
+      [
+       119.7,
+       18.0
+      ],
+      [
+       120.1,
+       19.1
+      ]
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": true,
+     "color": "#D8342A",
+     "name": "Dash 2",
+     "when": "after",
+     "at": 1.9000000000000001
+    },
+    {
+     "id": 132,
+     "kind": "line",
+     "pts": [
+      [
+       119.0,
+       14.9
+      ],
+      [
+       119.1,
+       16.1
+      ]
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": true,
+     "color": "#D8342A",
+     "name": "Dash 3",
+     "when": "after",
+     "at": 2.2
+    },
+    {
+     "id": 133,
+     "kind": "line",
+     "pts": [
+      [
+       117.9,
+       10.7
+      ],
+      [
+       118.7,
+       11.6
+      ]
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": true,
+     "color": "#D8342A",
+     "name": "Dash 4",
+     "when": "after",
+     "at": 2.5
+    },
+    {
+     "id": 134,
+     "kind": "line",
+     "pts": [
+      [
+       115.2,
+       7.1
+      ],
+      [
+       116.2,
+       7.9
+      ]
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": true,
+     "color": "#D8342A",
+     "name": "Dash 5",
+     "when": "after",
+     "at": 2.8
+    },
+    {
+     "id": 135,
+     "kind": "line",
+     "pts": [
+      [
+       111.7,
+       3.5
+      ],
+      [
+       112.9,
+       3.9
+      ]
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": true,
+     "color": "#D8342A",
+     "name": "Dash 6",
+     "when": "after",
+     "at": 3.1
+    },
+    {
+     "id": 136,
+     "kind": "line",
+     "pts": [
+      [
+       108.2,
+       6.1
+      ],
+      [
+       108.3,
+       7.3
+      ]
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": true,
+     "color": "#D8342A",
+     "name": "Dash 7",
+     "when": "after",
+     "at": 3.4
+    },
+    {
+     "id": 137,
+     "kind": "line",
+     "pts": [
+      [
+       109.8,
+       11.3
+      ],
+      [
+       110.1,
+       12.5
+      ]
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": true,
+     "color": "#D8342A",
+     "name": "Dash 8",
+     "when": "after",
+     "at": 3.7
+    },
+    {
+     "id": 138,
+     "kind": "line",
+     "pts": [
+      [
+       109.7,
+       14.9
+      ],
+      [
+       110.1,
+       16.0
+      ]
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": true,
+     "color": "#D8342A",
+     "name": "Dash 9",
+     "when": "after",
+     "at": 4.0
+    }
+   ]
+  }
+ ]
+}

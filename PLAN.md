@@ -122,6 +122,14 @@ Found, and **not done**, because nobody asked for it yet:
 - Shots cannot be renamed.
 - Clicking a map's name on the first screen does not open it; only its picture does.
 
+### The next round (30 December 2026)
+
+The owner sent a list of seven parts, kept as `design/next/PROMPT.md`, and said to do all of them and merge. An agent had rebuilt six map sequences from a Johnny Harris video with the app (`design/next/test-maps/`), and the list is what was missing.
+
+| Part | What it is | Where it stands |
+|---|---|---|
+| 1 | The Documentary look, "Show names", any colour | Built |
+
 ### Watching someone use it (task 3.8)
 
 Sit beside them, or share a screen. Say only this: *"Here is an app that makes map clips. Please say out loud what you are thinking. I can't help, but nothing you do is wrong."* Do not point, and do not finish their sentences.

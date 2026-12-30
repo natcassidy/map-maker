@@ -105,6 +105,10 @@ All of this is real in the app, except the name.
 - Country keys are French words (`egypte`, `espagne`) because of the placeholder data. Replace them with ISO codes.
 - "Meridian" is a placeholder name.
 
+## The next round (30 December 2026)
+
+The owner sent `design/next/PROMPT.md`: seven parts, so that Meridian can replace After Effects for map shots. It should not replace DaVinci Resolve: cutting, sound, titles and colours stay there. On the same day they said "do all parts then merge", so the stops between the parts were left out. **They have not seen or judged any of it yet.** `PLAN.md` has the list.
+
 ## Decisions already made
 
 Do not reopen these without asking the owner.
@@ -119,7 +123,7 @@ Do not reopen these without asking the owner.
 - **Paper texture and folds belong to the map,** so they move and scale with it. They must never stick to the screen.
 - **Routes are placed by hand.** They do not follow roads or railways.
 - **Length is typed in seconds** to match a voiceover. Two spare seconds are added at the end, outside that number.
-- **Four looks:** Field notes, After dark, Newsprint, Clean.
+- **Five looks:** Documentary, Field notes, After dark, Newsprint, Clean. New maps start in Documentary; the four examples keep theirs. Excerpt has only the last four.
 - **Plain words on screen.** Say "see-through background", not "alpha channel".
 
 Out of scope for this version: Windows, mobile, a web version, accounts, vertical or square video, historical borders, freehand drawing, large icon libraries, road-following routes, sound.
@@ -127,7 +131,7 @@ Out of scope for this version: Windows, mobile, a web version, accounts, vertica
 ## How a map is stored
 
 ```js
-{ name, look: 'field' | 'night' | 'news' | 'clean',
+{ name, look: 'doc' | 'field' | 'night' | 'news' | 'clean',
   borders: { crimea: 'UKR' },              // choices about disputed land. Anything left out is drawn as whoever holds it
   shots: [ {
     id, name, secs, still,                 // still = "Flat and still"
@@ -136,7 +140,7 @@ Out of scope for this version: Windows, mobile, a web version, accounts, vertica
     names: 'auto' | [countryKey],          // faint background country names: wherever there is room, or a list. [] is none
     seas: true,                            // names on the water
     marks: [
-      { id, kind: 'hl',    keys: [countryKey], color },
+      { id, kind: 'hl',    keys: [countryKey], color, noname },   // noname: its names stay off the map
       { id, kind: 'line',  pts: [[lon, lat]], names: [stopName or ''], views: [{ lon, lat, deg } or null], rider, follow, dash, straight, color },
       { id, kind: 'icon',  icon, img, text, lon, lat, size, color },
       { id, kind: 'point', style: 'label' | 'circle' | 'arrow', text, lon, lat, rx, ry, color }
@@ -316,6 +320,7 @@ Things that will catch you out:
 - **The name of a highlighted country stays where it was first written while it can be read there.** After a big zoom out, or when the camera leaves it behind, it fades and comes back in the best place of the new shot (`stands`).
 - **Names of highlighted countries look for room:** inside the country on one line, on two, or on its side; else beside it, rather over the sea than over a neighbour, and never over a neighbour when only a corner of the country is in the picture. They keep clear of routes, markers and words, also of those in later shots. The quiet background names are left out if there is no free spot.
 - **Countries a few pixels wide are lit up as a dot,** such as Vatican City.
+- **Documentary has values of its own in `LOOKS`:** `edgeW` (thinner outlines) and `isles` (small islands get small rings, so a reef is a bright speck and not a blurry dot).
 - **The darker edge of the frame lies under names and marks,** so that they stay easy to read, and look the same in the see-through video.
 
 What stage 1 changed in how a clip behaves. The owner has not commented on these:

@@ -14,6 +14,10 @@ export const viewsOf = (m) => m.pts.map((_, i) => (m.views || [])[i] || null);
 export const setViews = (m, v) => { if (v.some(Boolean)) m.views = v; else delete m.views; };
 export const carryView = (m, i, from, to) => { if (m.views && m.views[i]) setViews(m, viewsOf(m).map((v, j) => (j === i ? { ...v, lon: v.lon + to[0] - from[0], lat: Math.max(-62, Math.min(76, v.lat + to[1] - from[1])) } : v))); }; /* a stop that moves takes its view along */
 export const hlName = (keys) => (keys.length > 1 ? 'Highlight ' + keys.length + (keys.every((k) => (C().places[k] || {}).state) ? ' states' : keys.some((k) => (C().places[k] || {}).state) ? ' places' : ' countries') : 'Highlight ' + (C().names[keys[0]] || ''));
+/* The colours the maker chose outside the look's own five, as they stand in the map: the last five, newest last */
+export const ownColours = (shots, looks) => { const plain = new Set(Object.values(looks).flatMap((K) => [...K.hl, K.line, K.pen])), out = []; shots.forEach((s) => s.marks.forEach((m) => { if (m.color && !plain.has(m.color)) { const i = out.indexOf(m.color); if (i >= 0) out.splice(i, 1); out.push(m.color); } })); return out.slice(-5); };
+/* Is the country this state or province belongs to lit up already, in this shot or one before it? */
+export const litAround = (shots, i, key) => { const of = (C().places[key] || {}).of; return !!of && shots.slice(0, i + 1).some((s) => s.marks.some((m) => m.kind === 'hl' && m.keys.includes(of) && !(typeof m.until === 'number' && i >= m.until))); };
 export const STYLES = { label: 'Label', circle: 'Circle', arrow: 'Arrow' };
 
 /* ---- time ---- */
@@ -51,26 +55,27 @@ export function followShots(ids, shots) {
 
 const shot = (name, secs, cam, marks = []) => ({ id: newId(), name, secs, names: 'auto', cam, marks }), wide = (cam, deg) => shot('Wide', 1.5, { ...cam, deg: Math.min(130, deg) });
 
-export const empty = () => ({ name: 'New map', look: 'field', shots: [shot('First shot', 4, { lon: 30, lat: 30, deg: 120 })] });
+const LOOK = 'doc'; /* the look of every new map */
+export const empty = () => ({ name: 'New map', look: LOOK, shots: [shot('First shot', 4, { lon: 30, lat: 30, deg: 120 })] });
 /* "Zoom in on ..." */
 export function zoomIn(p) {
-  if (p.kind === 'city') return { name: p.name, look: 'field', shots: [wide({ lon: p.lon, lat: p.lat * .9 }, 80), shot(p.name, 5, { lon: p.lon + .6, lat: p.lat, deg: 13 }, [{ id: newId(), kind: 'point', name: 'Circle: ' + p.name, style: 'circle', text: p.name, lon: p.lon, lat: p.lat, rx: 52, ry: 44, when: 'after' }])] };
+  if (p.kind === 'city') return { name: p.name, look: LOOK, shots: [wide({ lon: p.lon, lat: p.lat * .9 }, 80), shot(p.name, 5, { lon: p.lon + .6, lat: p.lat, deg: 13 }, [{ id: newId(), kind: 'point', name: 'Circle: ' + p.name, style: 'circle', text: p.name, lon: p.lon, lat: p.lat, rx: 52, ry: 44, when: 'after' }])] };
   if (p.kind === 'nature') { /* a small place gets a circle round it, a big one just its name */
     const f = frameOf(p), small = f.deg < 9, cam = { ...f, deg: small ? Math.max(f.deg, 6) : f.deg }, mark = small ? { name: 'Circle: ' + p.name, style: 'circle', rx: 52, ry: 44 } : { name: 'Label: ' + p.name, style: 'label' };
-    return { name: p.name, look: 'field', shots: [wide({ lon: cam.lon, lat: cam.lat * .9 }, Math.max(small ? 60 : 24, cam.deg * 2.6)), shot(p.name, 5, cam, [{ id: newId(), kind: 'point', text: p.name, lon: p.lon, lat: p.lat, when: 'after', ...mark }])] };
+    return { name: p.name, look: LOOK, shots: [wide({ lon: cam.lon, lat: cam.lat * .9 }, Math.max(small ? 60 : 24, cam.deg * 2.6)), shot(p.name, 5, cam, [{ id: newId(), kind: 'point', text: p.name, lon: p.lon, lat: p.lat, when: 'after', ...mark }])] };
   }
-  const c = C().fit([p.key]); return { name: p.name, look: 'field', shots: [wide({ lon: c.lon * (p.kind === 'state' ? 1 : .9), lat: c.lat * .88 }, Math.max(24, c.deg * 3)), shot(p.name, 5.5, c, [{ id: newId(), kind: 'hl', name: 'Highlight ' + p.name, keys: [p.key], when: 'after' }])] };
+  const c = C().fit([p.key]); return { name: p.name, look: LOOK, shots: [wide({ lon: c.lon * (p.kind === 'state' ? 1 : .9), lat: c.lat * .88 }, Math.max(24, c.deg * 3)), shot(p.name, 5.5, c, [{ id: newId(), kind: 'hl', name: 'Highlight ' + p.name, keys: [p.key], when: 'after' }])] };
 }
 /* "Go from ... to ... by ..." */
 export function goFrom(a, b, by) {
-  const rider = by === 'none' ? undefined : by; if (a.name === 'Moscow' && b.name === 'Vladivostok') { const m = EXAMPLES()[1], shots = copyShots(m.shots); shots[1].marks[0].rider = rider; return { name: m.name, look: 'field', shots: fresh(shots) }; }
+  const rider = by === 'none' ? undefined : by; if (a.name === 'Moscow' && b.name === 'Vladivostok') { const m = EXAMPLES()[1], shots = copyShots(m.shots); shots[1].marks[0].rider = rider; return { name: m.name, look: LOOK, shots: fresh(shots) }; }
   const pts = [[a.lon, a.lat], [nearLon(b.lon, a.lon), b.lat]], cam = C().fitPts(pts); cam.deg = Math.min(150, Math.max(cam.deg, 6)); /* the short way round the world */
-  return { name: a.name + ' to ' + b.name, look: 'field', shots: [shot(a.name, 1.5, { lon: a.lon, lat: a.lat, deg: Math.max(6, cam.deg * .45) }), shot(b.name, 5.5, cam, [{ id: newId(), kind: 'line', name: 'Route to ' + b.name, pts, names: [a.name, b.name], rider, follow: true, when: 'moving' }])] };
+  return { name: a.name + ' to ' + b.name, look: LOOK, shots: [shot(a.name, 1.5, { lon: a.lon, lat: a.lat, deg: Math.max(6, cam.deg * .45) }), shot(b.name, 5.5, cam, [{ id: newId(), kind: 'line', name: 'Route to ' + b.name, pts, names: [a.name, b.name], rider, follow: true, when: 'moving' }])] };
 }
 /* "Light up ... and ..." */
 export function lightUp(a, b) {
-  const keys = a.key === b.key ? [a.key] : [a.key, b.key], c = C().fit(keys), hl = C().looks.field.hl, name = keys.map((k) => country(k).name).join(' and ');
-  return { name, look: 'field', shots: [wide({ lon: c.lon, lat: c.lat }, c.deg * 2.2), shot(name, 5.5, c, keys.map((k, i) => ({ id: newId(), kind: 'hl', name: 'Highlight ' + country(k).name, keys: [k], color: hl[i ? 3 : 1], when: 'after' })))] };
+  const keys = a.key === b.key ? [a.key] : [a.key, b.key], c = C().fit(keys), hl = C().looks[LOOK].hl, name = keys.map((k) => country(k).name).join(' and ');
+  return { name, look: LOOK, shots: [wide({ lon: c.lon, lat: c.lat }, c.deg * 2.2), shot(name, 5.5, c, keys.map((k, i) => ({ id: newId(), kind: 'hl', name: 'Highlight ' + country(k).name, keys: [k], color: hl[i ? 3 : 1], when: 'after' })))] };
 }
 export const fresh = (shots) => copyShots(shots).map((s) => ({ ...s, id: newId(), marks: s.marks.map((m) => ({ ...m, id: newId() })) }));
 

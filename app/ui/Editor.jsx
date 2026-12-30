@@ -1,7 +1,7 @@
 /* One open map. This class holds what the maker is doing and changes the map; the pieces of the screen are in Bar, Stage, Panel and Shots. */
 import { Component } from 'react';
 import { FRAME, cityAt, dots, frameOf, inBox, near, nearLon, seaAt } from './places.js';
-import { alter, carryView, clock, copyShots, followShots, hlName, newId, relength, routeName, seconds, setViews, share, shortest, STYLES, timed, viewsOf } from './maps.js';
+import { alter, carryView, clock, copyShots, followShots, hlName, litAround, newId, relength, routeName, seconds, setViews, share, shortest, STYLES, timed, viewsOf } from './maps.js';
 import { picture, hold } from './pictures.js';
 import { Bar } from './Bar.jsx';
 import { Stage, Tools } from './Stage.jsx';
@@ -138,7 +138,8 @@ export class Editor extends Component {
     });
   }
   used() { return this.state.shots.reduce((a, s) => a + s.marks.filter((m) => m.kind === 'hl').length, 0); }
-  addHl(key, stay) { this.add({ kind: 'hl', name: hlName([key]), keys: [key], color: this.C.looks[this.state.look].hl[this.used() % 5] }, stay); }
+  addHl(key, stay) { this.add({ kind: 'hl', name: hlName([key]), keys: [key], color: this.C.looks[this.state.look].hl[this.used() % 5], ...(litAround(this.state.shots, this.state.sel, key) ? { noname: true } : {}) }, stay); } /* the name of a province would lie on top of its country's name */
+  setColour(color) { const id = this.state.mark; this.type('colour' + id, (shots) => alter(shots, id, (m) => { m.color = color; })); } /* from the Mac's colour picker, which sends every colour on the way */
   colour(key) { /* the Highlight tool: a click puts the colour on, another takes it off */
     const has = this.state.shots[this.state.sel].marks.find((m) => m.kind === 'hl' && m.keys.includes(key)); if (!has) { this.addHl(key, true); return; }
     this.edit((x) => { const s = x[this.state.sel]; s.marks = s.marks.map((m) => (m.id === has.id ? { ...m, keys: m.keys.filter((k) => k !== key) } : m)).filter((m) => m.kind !== 'hl' || m.keys.length); s.marks.forEach((m) => { if (m.id === has.id) m.name = hlName(m.keys); }); return { mark: null }; });

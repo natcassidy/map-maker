@@ -222,7 +222,7 @@
   function plot(shots, i) {
     var cam = shots[i].cam, all = [].concat.apply([], shots.map(function (z, a) { return z.marks.filter(function (m) { return typeof m.until !== 'number' || i < m.until; }).map(function (m) { return Object.assign({}, m, { home: z.cam, shot: a }); }); })), marks = all.filter(function (m) { return m.shot <= i; });
     /* A highlighted country keeps its name in the shots after this one, so it also makes room for what comes later. The quiet names belong to one shot. */
-    var M = { cam: cam, k: 1280 / (cam.deg * D), now: taken(marks, cam), full: taken(all, cam), at: {}, beside: [], lit: {}, said: {} }, keys = []; marks.forEach(function (m) { if (m.text) M.said[m.text.toLowerCase()] = 1; }); marks.forEach(function (m) { if (m.kind === 'hl') m.keys.forEach(function (q) { if (PLACE[q] && keys.indexOf(q) < 0) keys.push(q); }); });
+    var M = { cam: cam, k: 1280 / (cam.deg * D), now: taken(marks, cam), full: taken(all, cam), at: {}, beside: [], lit: {}, said: {} }, keys = []; marks.forEach(function (m) { if (m.text) M.said[m.text.toLowerCase()] = 1; }); marks.forEach(function (m) { if (m.kind === 'hl') m.keys.forEach(function (q) { if (m.noname) M.lit[q] = 1; /* nor as a faint name, before it lights up */ else if (PLACE[q] && keys.indexOf(q) < 0) keys.push(q); }); });
     keys.forEach(function (q) { M.lit[q] = 1; M.at[q] = nameIn(M, q, 0); }); keys.forEach(function (q) { if (!M.at[q]) M.at[q] = beside(M, q, keys); }); return M;
   }
   function halves(t) { /* where to break a long name: 'BOSNIA AND' 'HERZEGOVINA' */
@@ -266,6 +266,7 @@
 
   /* ---- looks ---- */
   var LOOKS = {
+    doc: { name: 'Documentary', water: '#6C9FC0', ring: ['#76A8C7', '#86B4CF', '#A0C6DA'], tint: ['#DCCBA0', '#D8C698', '#E1D1A9', '#DAC99D'], coast: '#2E2A20', border: 'rgba(60,45,28,.38)', river: '#6C9FC0', sea: ['#E6F1F7', 'rgba(70,118,150,0)'], text: '#2B2418', halo: 'rgba(238,226,196,.8)', hl: ['#7A2E27', '#2F5E4C', '#5E3460', '#33427E', '#94801F'], line: '#D8342A', pen: '#A3200F', edge: 'rgba(24,18,10,.8)', edgeW: [1.5, .8], isles: 1, relief: 1, paper: .26, vig: .5, dim: ['#3A2810', 0], hla: .74 },
     field: { name: 'Field notes', water: '#8DA9A4', ring: ['#97B1AB', '#A3BAB3', '#B3C7BE'], tint: ['#EADDC1', '#E6D7B8', '#EEE3CB', '#E8DBC0'], coast: '#4C4A3C', border: 'rgba(90,72,48,.42)', river: '#7D9A95', sea: ['#48696A', 'rgba(150,178,172,.75)'], text: '#352C20', halo: 'rgba(242,231,208,.85)', hl: ['#D9902A', '#B5402A', '#2F6F66', '#33548C', '#75456F'], line: '#A92B1B', pen: '#A3200F', edge: '#FFFAEE', relief: .85, paper: .42, fold: 1, vig: .4, dim: ['#3A2810', .17], hla: .84 },
     night: { name: 'After dark', water: '#0B1218', ring: ['#0D171F', '#111E27', '#152833'], tint: ['#24323C', '#273842', '#212E37', '#25353F'], coast: '#6C8A99', border: 'rgba(150,180,195,.26)', river: '#111D26', sea: ['#6F98AC', 'rgba(11,18,24,.7)'], text: '#D5E0E5', halo: 'rgba(12,20,27,.8)', hl: ['#EFA137', '#D9533B', '#3FA595', '#5B8FE0', '#B277C4'], line: '#8FDCF2', pen: '#FFF1D2', edge: '#FFE9C4', relief: .8, paper: .1, vig: .62, glow: 1, dim: ['#04080b', .4], hla: .86 },
     news: { name: 'Newsprint', water: '#D9D5CB', ring: ['#D1CDC3', '#C8C4B9', '#BBB7AB'], tint: ['#F4F2EC', '#EFEDE6', '#F7F5F0', '#F1EFE8'], coast: '#1B1B1B', border: 'rgba(20,20,20,.36)', river: '#BDB9AF', sea: ['#7B776C', 'rgba(217,213,203,.8)'], text: '#191919', halo: 'rgba(246,244,238,.88)', hl: ['#D02A1E', '#2A5E9E', '#2E2E2E', '#C98A1B', '#4B7F5E'], line: '#191919', pen: '#C4180E', edge: '#FFFFFF', relief: .75, paper: .2, vig: .24, dim: ['#3B352A', .15], hla: .84 },
@@ -376,6 +377,10 @@
     ctx.strokeStyle = col; Object.keys(by).forEach(function (r) { ctx.globalAlpha = alpha * clamp(top + 1 - r); ctx.lineWidth = u * (1 + .8 * soft((80 - deg) / 40)) * (1.08 - .04 * r); ctx.stroke(path(by[r], T)); }); ctx.globalAlpha = 1;
   }
   function lakesIn(T, deg, u, only) { var top = riverRank(deg) + 1; return seen(LAKE, T).filter(function (o) { return o.rank < top + 1 && (!only || only(o)) && Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]) * T.k > 2.5 * u; }).map(function (o) { return { p: path(o.rings, T), a: clamp(top + 1 - o.rank) * soft((Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]) * T.k / u - 2.5) / 4) }; }); }
+  /* A look with `isles` draws less round small islands: the pale rings and the dark coast shrink with them, or a reef a few pixels wide turns into a big blurry dot */
+  function islands(sea, T, u) {
+    var out = { small: [], rest: [] }; sea.forEach(function (o) { var a = o.lod[0], z = a.length, d = Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]) * T.k / u; if (d > 90 || a[0] !== a[z - 2] || a[1] !== a[z - 1]) { out.rest.push(o); return; } var t = soft((d - 3) / 87); out.small.push({ p: path([o], T), ring: .2 + .8 * t, line: soft((d - 1) / 26), glint: 1 - soft((d - 3) / 9) }); }); return out;
+  }
   function base(cv, cam, K, look, W, H, exact, same) {
     var old = cv.__b, q = room(W, H, exact), w = q[0], h = q[1], want = [look, W, H, w, REL.top, SH.id === null, NOW].join();
     if (old && same) return old; if (old && !exact && old.sig === want) {
@@ -387,13 +392,14 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.lineJoin = ctx.lineCap = 'round'; ctx.fillStyle = K.water; ctx.fillRect(0, 0, w, h);
     var lands = [], all = new Path2D(); Object.keys(PLACE).forEach(function (n) { var P = PLACE[n], l; if (P.state || P.gone) return; l = seen(P.rings, T); if (l.length) { var p = path(l, T); lands.push({ p: p, c: K.tint[P.tint % K.tint.length] }); all.addPath(p); } });
     var sea = seen(LINES.coast, T), coast = path(sea, T), wide = COARSE * D * k < 2 * u ? path(sea, T, 1) : coast, land = path(seen(LINES.borders, T), T), doubt = path(seen(LINES.disputed, T), T);
-    if (K.ring) K.ring.forEach(function (q, j) { ctx.strokeStyle = q; ctx.lineWidth = u * [44, 27, 12][j]; ctx.stroke(wide); });
-    ctx.save(); ctx.translate(2.5 * u, 4 * u); ctx.strokeStyle = K.glow ? 'rgb(20,44,58)' : 'rgba(20,24,20,.28)'; ctx.lineWidth = (K.glow ? 8 : 4) * u; ctx.stroke(coast); ctx.restore();
-    ctx.strokeStyle = K.coast; ctx.lineWidth = 2.4 * u; ctx.stroke(coast);
+    var isles = K.isles ? islands(sea, T, u) : null, main = isles ? path(isles.rest, T) : coast; if (isles) wide = COARSE * D * k < 2 * u ? path(isles.rest, T, 1) : main;
+    if (K.ring) K.ring.forEach(function (q, j) { ctx.strokeStyle = q; ctx.lineWidth = u * [44, 27, 12][j]; ctx.stroke(wide); if (isles) isles.small.forEach(function (o) { ctx.lineWidth = u * [44, 27, 12][j] * o.ring; ctx.stroke(o.p); }); });
+    ctx.save(); ctx.translate(2.5 * u, 4 * u); ctx.strokeStyle = K.glow ? 'rgb(20,44,58)' : 'rgba(20,24,20,.28)'; ctx.lineWidth = (K.glow ? 8 : 4) * u; ctx.stroke(main); ctx.restore();
+    ctx.strokeStyle = K.coast; ctx.lineWidth = 2.4 * u; ctx.stroke(main); if (isles) isles.small.forEach(function (o) { ctx.lineWidth = 2.4 * u * o.line; ctx.stroke(o.p); });
     ctx.fillStyle = K.tint[0]; ctx.fill(all, 'evenodd'); ctx.strokeStyle = K.tint[0]; ctx.lineWidth = 1.5; ctx.stroke(land); ctx.stroke(doubt); /* under the tints, so no water shows through the joins */
     lands.forEach(function (o) { ctx.fillStyle = o.c; ctx.fill(o.p, 'evenodd'); });
     ctx.save(); ctx.clip(all, 'evenodd'); shade(ctx, k, cx, cy, w, h, K); ctx.restore();
-    ctx.strokeStyle = K.border; ctx.lineWidth = 1.1 * u; ctx.stroke(land); ctx.stroke(coast); ctx.setLineDash([5 * u, 4 * u]); ctx.stroke(doubt); ctx.setLineDash([]);
+    ctx.strokeStyle = K.border; ctx.lineWidth = 1.1 * u; ctx.stroke(land); ctx.stroke(coast); ctx.setLineDash([5 * u, 4 * u]); ctx.stroke(doubt); ctx.setLineDash([]); if (isles) { ctx.strokeStyle = '#F3ECD2'; ctx.lineWidth = 2 * u; isles.small.forEach(function (o) { if (o.glint) { ctx.globalAlpha = o.glint; ctx.stroke(o.p); } }); ctx.globalAlpha = 1; } /* a reef is a small bright speck */
     drawRivers(ctx, T, cam.deg, u, K.river, 1);
     lakesIn(T, cam.deg, u).forEach(function (o) { ctx.globalAlpha = o.a; ctx.fillStyle = K.water; ctx.fill(o.p, 'evenodd'); ctx.strokeStyle = K.coast; ctx.lineWidth = (.4 + .4 * soft((80 - cam.deg) / 40)) * u; ctx.stroke(o.p); }); ctx.globalAlpha = 1;
     if (K.fold) paperFolds(ctx, k, cx, cy, w, h, u, 1);
@@ -572,7 +578,7 @@
           g.globalAlpha = fill * .5; g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 9 * u; g.stroke(path(edge, T)); g.restore();
         }
         g.strokeStyle = K.edge; var fine = [], main = []; /* thinner round small islands, or they turn into white blobs */
-        edge.forEach(function (o) { (Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]) * k < 26 * u ? fine : main).push(o); }); g.lineWidth = 1.5 * u; g.globalAlpha = ln * .9; g.stroke(path(fine, T)); g.globalAlpha = 1; g.lineWidth = 3.4 * u; edge = main;
+        edge.forEach(function (o) { (Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]) * k < 26 * u ? fine : main).push(o); }); g.lineWidth = (K.edgeW ? K.edgeW[1] : 1.5) * u; g.globalAlpha = ln * .9; g.stroke(path(fine, T)); g.globalAlpha = 1; g.lineWidth = (K.edgeW ? K.edgeW[0] : 3.4) * u; edge = main;
         if (ln >= 1) g.stroke(path(edge, T));
         else { /* the outline draws itself. Outlines far bigger than the frame fade in instead. */
           var plain = []; edge.forEach(function (o) { var big = Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]) * k; if (big > 2.5 * W) { plain.push(o); return; } var p = new Path2D(); put(p, o, T, 0, true); g.setLineDash([o.len * k * 1.35 * ln, o.len * k * 3]); g.stroke(p); g.setLineDash([]); });
@@ -606,7 +612,7 @@
         if (c0.lines) c0.lines.forEach(function (t, i, l) { words(t, p[0], p[1] + (i - (l.length - 1) / 2) * 1.16 * c0.z * u, c0.z * u, a, { gap: c0.z * .1 * u, lean: 1, color: K.sea[0], halo: K.sea[1] }); }); else words(EN[n[0]].toUpperCase(), p[0], p[1], 15 * u, a * .72, { gap: 4 * u });
       });
       marks.forEach(function (m) {
-        if (m.kind === 'hl' && m.p > .8) m.keys.forEach(function (key) {
+        if (m.kind === 'hl' && m.p > .8 && !m.noname) m.keys.forEach(function (key) {
           sc.where(key, m.shot).forEach(function (w) { var c0 = sc.at(key, w[0], 0); if (!c0 || w[1] <= 0) return; var q = pt(c0.lon, c0.lat), s = c0.z * c0.deg / cam.deg, z = Math.max(12, Math.min(c0.beside ? 24 : 34, s)) * u, a = w[1] * soft((m.p - .8) / .2) * clamp((s - 6) / 4);
           var how = c0.beside ? { gap: z * .14, w: 700 } : { gap: z * .24, color: inkOn(m.color || K.hl[0]) ? '#2B2114' : '#FFFCF3', nohalo: 1, w: 700, rot: c0.rot };
           if (c0.two) c0.two.forEach(function (t, i) { words(t, q[0], q[1] + (i - .5) * 1.2 * z, z, a, how); }); else words(EN[key].toUpperCase(), q[0], q[1], z, a, how); });

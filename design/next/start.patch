@@ -1,0 +1,52 @@
+diff --git a/engine/engine.js b/engine/engine.js
+index e04fbab..41956b7 100644
+--- a/engine/engine.js
++++ b/engine/engine.js
+@@ -222,7 +222,7 @@
+   function plot(shots, i) {
+     var cam = shots[i].cam, all = [].concat.apply([], shots.map(function (z, a) { return z.marks.filter(function (m) { return typeof m.until !== 'number' || i < m.until; }).map(function (m) { return Object.assign({}, m, { home: z.cam, shot: a }); }); })), marks = all.filter(function (m) { return m.shot <= i; });
+     /* A highlighted country keeps its name in the shots after this one, so it also makes room for what comes later. The quiet names belong to one shot. */
+-    var M = { cam: cam, k: 1280 / (cam.deg * D), now: taken(marks, cam), full: taken(all, cam), at: {}, beside: [], lit: {}, said: {} }, keys = []; marks.forEach(function (m) { if (m.text) M.said[m.text.toLowerCase()] = 1; }); marks.forEach(function (m) { if (m.kind === 'hl') m.keys.forEach(function (q) { if (PLACE[q] && keys.indexOf(q) < 0) keys.push(q); }); });
++    var M = { cam: cam, k: 1280 / (cam.deg * D), now: taken(marks, cam), full: taken(all, cam), at: {}, beside: [], lit: {}, said: {} }, keys = []; marks.forEach(function (m) { if (m.text) M.said[m.text.toLowerCase()] = 1; }); marks.forEach(function (m) { if (m.kind === 'hl' && !m.noname) m.keys.forEach(function (q) { if (PLACE[q] && keys.indexOf(q) < 0) keys.push(q); }); });
+     keys.forEach(function (q) { M.lit[q] = 1; M.at[q] = nameIn(M, q, 0); }); keys.forEach(function (q) { if (!M.at[q]) M.at[q] = beside(M, q, keys); }); return M;
+   }
+   function halves(t) { /* where to break a long name: 'BOSNIA AND' 'HERZEGOVINA' */
+@@ -266,6 +266,7 @@
+ 
+   /* ---- looks ---- */
+   var LOOKS = {
++    doc: { name: 'Documentary', water: '#6C9FC0', ring: ['#76A8C7', '#86B4CF', '#A0C6DA'], tint: ['#DCCBA0', '#D8C698', '#E1D1A9', '#DAC99D'], coast: '#2E2A20', border: 'rgba(60,45,28,.38)', river: '#6C9FC0', sea: ['#E6F1F7', 'rgba(70,118,150,0)'], text: '#2B2418', halo: 'rgba(238,226,196,.8)', hl: ['#7A2E27', '#2F5E4C', '#5E3460', '#33427E', '#94801F'], line: '#D8342A', pen: '#A3200F', edge: 'rgba(24,18,10,.8)', edgeW: [1.5, .8], relief: 1, paper: .26, vig: .5, dim: ['#3A2810', 0], hla: .74 },
+     field: { name: 'Field notes', water: '#8DA9A4', ring: ['#97B1AB', '#A3BAB3', '#B3C7BE'], tint: ['#EADDC1', '#E6D7B8', '#EEE3CB', '#E8DBC0'], coast: '#4C4A3C', border: 'rgba(90,72,48,.42)', river: '#7D9A95', sea: ['#48696A', 'rgba(150,178,172,.75)'], text: '#352C20', halo: 'rgba(242,231,208,.85)', hl: ['#D9902A', '#B5402A', '#2F6F66', '#33548C', '#75456F'], line: '#A92B1B', pen: '#A3200F', edge: '#FFFAEE', relief: .85, paper: .42, fold: 1, vig: .4, dim: ['#3A2810', .17], hla: .84 },
+     night: { name: 'After dark', water: '#0B1218', ring: ['#0D171F', '#111E27', '#152833'], tint: ['#24323C', '#273842', '#212E37', '#25353F'], coast: '#6C8A99', border: 'rgba(150,180,195,.26)', river: '#111D26', sea: ['#6F98AC', 'rgba(11,18,24,.7)'], text: '#D5E0E5', halo: 'rgba(12,20,27,.8)', hl: ['#EFA137', '#D9533B', '#3FA595', '#5B8FE0', '#B277C4'], line: '#8FDCF2', pen: '#FFF1D2', edge: '#FFE9C4', relief: .8, paper: .1, vig: .62, glow: 1, dim: ['#04080b', .4], hla: .86 },
+     news: { name: 'Newsprint', water: '#D9D5CB', ring: ['#D1CDC3', '#C8C4B9', '#BBB7AB'], tint: ['#F4F2EC', '#EFEDE6', '#F7F5F0', '#F1EFE8'], coast: '#1B1B1B', border: 'rgba(20,20,20,.36)', river: '#BDB9AF', sea: ['#7B776C', 'rgba(217,213,203,.8)'], text: '#191919', halo: 'rgba(246,244,238,.88)', hl: ['#D02A1E', '#2A5E9E', '#2E2E2E', '#C98A1B', '#4B7F5E'], line: '#191919', pen: '#C4180E', edge: '#FFFFFF', relief: .75, paper: .2, vig: .24, dim: ['#3B352A', .15], hla: .84 },
+@@ -572,7 +573,7 @@
+           g.globalAlpha = fill * .5; g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 9 * u; g.stroke(path(edge, T)); g.restore();
+         }
+         g.strokeStyle = K.edge; var fine = [], main = []; /* thinner round small islands, or they turn into white blobs */
+-        edge.forEach(function (o) { (Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]) * k < 26 * u ? fine : main).push(o); }); g.lineWidth = 1.5 * u; g.globalAlpha = ln * .9; g.stroke(path(fine, T)); g.globalAlpha = 1; g.lineWidth = 3.4 * u; edge = main;
++        edge.forEach(function (o) { (Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]) * k < 26 * u ? fine : main).push(o); }); g.lineWidth = (K.edgeW ? K.edgeW[1] : 1.5) * u; g.globalAlpha = ln * .9; g.stroke(path(fine, T)); g.globalAlpha = 1; g.lineWidth = (K.edgeW ? K.edgeW[0] : 3.4) * u; edge = main;
+         if (ln >= 1) g.stroke(path(edge, T));
+         else { /* the outline draws itself. Outlines far bigger than the frame fade in instead. */
+           var plain = []; edge.forEach(function (o) { var big = Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]) * k; if (big > 2.5 * W) { plain.push(o); return; } var p = new Path2D(); put(p, o, T, 0, true); g.setLineDash([o.len * k * 1.35 * ln, o.len * k * 3]); g.stroke(p); g.setLineDash([]); });
+@@ -606,7 +607,7 @@
+         if (c0.lines) c0.lines.forEach(function (t, i, l) { words(t, p[0], p[1] + (i - (l.length - 1) / 2) * 1.16 * c0.z * u, c0.z * u, a, { gap: c0.z * .1 * u, lean: 1, color: K.sea[0], halo: K.sea[1] }); }); else words(EN[n[0]].toUpperCase(), p[0], p[1], 15 * u, a * .72, { gap: 4 * u });
+       });
+       marks.forEach(function (m) {
+-        if (m.kind === 'hl' && m.p > .8) m.keys.forEach(function (key) {
++        if (m.kind === 'hl' && m.p > .8 && !m.noname) m.keys.forEach(function (key) {
+           sc.where(key, m.shot).forEach(function (w) { var c0 = sc.at(key, w[0], 0); if (!c0 || w[1] <= 0) return; var q = pt(c0.lon, c0.lat), s = c0.z * c0.deg / cam.deg, z = Math.max(12, Math.min(c0.beside ? 24 : 34, s)) * u, a = w[1] * soft((m.p - .8) / .2) * clamp((s - 6) / 4);
+           var how = c0.beside ? { gap: z * .14, w: 700 } : { gap: z * .24, color: inkOn(m.color || K.hl[0]) ? '#2B2114' : '#FFFCF3', nohalo: 1, w: 700, rot: c0.rot };
+           if (c0.two) c0.two.forEach(function (t, i) { words(t, q[0], q[1] + (i - .5) * 1.2 * z, z, a, how); }); else words(EN[key].toUpperCase(), q[0], q[1], z, a, how); });
+diff --git a/tools/export.py b/tools/export.py
+index f2fb905..a126eac 100644
+--- a/tools/export.py
++++ b/tools/export.py
+@@ -41,7 +41,7 @@ def open_page(p, port):
+         except Exception as e: err = e
+     else: raise SystemExit(f"Could not start Chrome. Run: playwright install chromium\n{err}")
+     pg = b.new_page(); pg.on("pageerror", lambda e: print("page error:", e, file=sys.stderr))
+-    pg.goto(f"http://127.0.0.1:{port}/engine/?export"); pg.evaluate("loaded"); return b, pg
++    pg.goto(f"http://127.0.0.1:{port}/engine/?export"); pg.evaluate("loaded"); pg.evaluate("MapCore.loadStates('data')"); return b, pg
+ 
+ 
+ SETUP = """async ([clip, w, h, clear]) => { window.shots = clip.shots; window.look = clip.look; window.borders = clip.borders; window.clear = clear; await MapCore.fonts(clip.shots);

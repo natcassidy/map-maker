@@ -1,0 +1,176 @@
+{
+ "name": "Video 2: The French claim",
+ "look": "doc",
+ "borders": {},
+ "shots": [
+  {
+   "id": 115,
+   "name": "French Indochina",
+   "secs": 3.5,
+   "set": "shot",
+   "cam": {
+    "lon": 111,
+    "lat": 14.5,
+    "deg": 40
+   },
+   "names": [],
+   "seas": true,
+   "marks": [
+    {
+     "id": 113,
+     "kind": "hl",
+     "keys": [
+      "VNM",
+      "LAO",
+      "KHM"
+     ],
+     "color": "#454A52",
+     "name": "Highlight",
+     "when": "after",
+     "at": 0.4
+    },
+    {
+     "id": 114,
+     "kind": "icon",
+     "icon": "flag",
+     "img": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAIAAAB7GkOtAAAFzElEQVR42u3VsQ2DMBRAQRz/PTJCCkaJoGKFVEnNmuyAaBwokcwOtL4b4TUvPV9TR3si8rqV+Tv8PuPxLxFZk4bUmiLOsi/9+yx7iuhqVaVBDwkADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADADAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADADAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAMQAIAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADADAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADADAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAADAMAAADAAAAwAAAMAwAAAMAAADAAAAwDAAAAwAAAMAAADAMAAADAAAAwAAAMAwAAAuOcCYm4YBkbTU3sAAAAASUVORK5CYII=",
+     "text": "France",
+     "lon": 110.9,
+     "lat": 11.6,
+     "size": 1.9,
+     "color": "#1B1B1B",
+     "name": "Marker: France",
+     "when": "after",
+     "at": 2.2
+    }
+   ]
+  },
+  {
+   "id": 122,
+   "name": "Claims the islands",
+   "secs": 6.5,
+   "set": "shot",
+   "cam": {
+    "lon": 112.6,
+    "lat": 12.6,
+    "deg": 22
+   },
+   "names": [],
+   "seas": true,
+   "marks": [
+    {
+     "id": 116,
+     "kind": "line",
+     "pts": [
+      [
+       110.9,
+       11.6
+      ],
+      [
+       111.6,
+       13.2
+      ]
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": true,
+     "color": "#2E3B4E",
+     "name": "Line",
+     "when": "after",
+     "at": 1.2
+    },
+    {
+     "id": 117,
+     "kind": "line",
+     "pts": [
+      [
+       111.6,
+       13.2
+      ],
+      [
+       112,
+       16.3
+      ]
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": true,
+     "color": "#2E3B4E",
+     "name": "Line",
+     "when": "after",
+     "at": 2.2
+    },
+    {
+     "id": 118,
+     "kind": "point",
+     "style": "label",
+     "text": "Paracel Islands",
+     "lon": 112,
+     "lat": 16.5,
+     "color": "#23405E",
+     "name": "Label: Paracel Islands",
+     "when": "after",
+     "at": 3.6
+    },
+    {
+     "id": 119,
+     "kind": "line",
+     "pts": [
+      [
+       110.9,
+       11.6
+      ],
+      [
+       113.2,
+       11.2
+      ]
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": true,
+     "color": "#2E3B4E",
+     "name": "Line",
+     "when": "after",
+     "at": 2.6
+    },
+    {
+     "id": 120,
+     "kind": "line",
+     "pts": [
+      [
+       113.2,
+       11.2
+      ],
+      [
+       114.1,
+       10.1
+      ]
+     ],
+     "rider": "",
+     "follow": false,
+     "dash": false,
+     "straight": true,
+     "color": "#2E3B4E",
+     "name": "Line",
+     "when": "after",
+     "at": 3.6
+    },
+    {
+     "id": 121,
+     "kind": "point",
+     "style": "label",
+     "text": "Spratly Islands",
+     "lon": 114.2,
+     "lat": 9.9,
+     "color": "#23405E",
+     "name": "Label: Spratly Islands",
+     "when": "after",
+     "at": 5
+    }
+   ]
+  }
+ ]
+}

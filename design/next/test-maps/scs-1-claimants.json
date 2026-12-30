@@ -1,0 +1,159 @@
+{
+ "name": "Video 1: The claimants",
+ "look": "doc",
+ "borders": {},
+ "shots": [
+  {
+   "id": 101,
+   "name": "South China Sea",
+   "secs": 2.5,
+   "set": "shot",
+   "cam": {
+    "lon": 113,
+    "lat": 12.5,
+    "deg": 72
+   },
+   "names": [],
+   "seas": true,
+   "marks": []
+  },
+  {
+   "id": 107,
+   "name": "Countries light up",
+   "secs": 6,
+   "set": "shot",
+   "cam": {
+    "lon": 113,
+    "lat": 12.5,
+    "deg": 66
+   },
+   "names": [],
+   "seas": true,
+   "marks": [
+    {
+     "id": 102,
+     "kind": "hl",
+     "keys": [
+      "CHN"
+     ],
+     "color": "#7A2E27",
+     "name": "Highlight",
+     "when": "after",
+     "at": 0.2
+    },
+    {
+     "id": 103,
+     "kind": "hl",
+     "keys": [
+      "VNM"
+     ],
+     "color": "#2F5E4C",
+     "name": "Highlight",
+     "when": "after",
+     "at": 0.8
+    },
+    {
+     "id": 104,
+     "kind": "hl",
+     "keys": [
+      "MYS"
+     ],
+     "color": "#33427E",
+     "name": "Highlight",
+     "when": "after",
+     "at": 1.4
+    },
+    {
+     "id": 105,
+     "kind": "hl",
+     "keys": [
+      "BRN"
+     ],
+     "color": "#5B7F35",
+     "name": "Highlight",
+     "when": "after",
+     "at": 1.9
+    },
+    {
+     "id": 106,
+     "kind": "hl",
+     "keys": [
+      "PHL"
+     ],
+     "color": "#5E3460",
+     "name": "Highlight",
+     "when": "after",
+     "at": 2.4
+    }
+   ]
+  },
+  {
+   "id": 108,
+   "name": "Vietnam",
+   "secs": 3,
+   "set": "shot",
+   "cam": {
+    "lon": 109,
+    "lat": 15.5,
+    "deg": 27
+   },
+   "names": [],
+   "seas": true,
+   "marks": []
+  },
+  {
+   "id": 109,
+   "name": "Malaysia and Brunei",
+   "secs": 3,
+   "set": "shot",
+   "cam": {
+    "lon": 114.5,
+    "lat": 5,
+    "deg": 19
+   },
+   "names": [],
+   "seas": true,
+   "marks": []
+  },
+  {
+   "id": 110,
+   "name": "Philippines",
+   "secs": 3,
+   "set": "shot",
+   "cam": {
+    "lon": 120,
+    "lat": 12,
+    "deg": 29
+   },
+   "names": [],
+   "seas": true,
+   "marks": []
+  },
+  {
+   "id": 112,
+   "name": "Taiwan",
+   "secs": 4,
+   "set": "shot",
+   "cam": {
+    "lon": 120.5,
+    "lat": 23.2,
+    "deg": 15
+   },
+   "names": [],
+   "seas": true,
+   "marks": [
+    {
+     "id": 111,
+     "kind": "hl",
+     "keys": [
+      "TWN"
+     ],
+     "color": "#94801F",
+     "name": "Highlight",
+     "when": "after",
+     "at": 1.7
+    }
+   ]
+  }
+ ]
+}

@@ -1,4 +1,4 @@
-"""Draws the pictures the app itself shows, with the real map engine: the four look buttons and the app icon.
+"""Draws the pictures the app itself shows, with the real map engine: the five look buttons and the app icon.
   python3 app/tools/pictures.py      (needs Playwright and Pillow, like tools/export.py)"""
 import json, os, struct, subprocess, sys, tempfile
 from io import BytesIO
@@ -13,7 +13,7 @@ def still(shots, look, t=9):
         im = Image.open(f).convert("RGB"); im.load(); os.remove(f); return im
 
 
-HL = {"field": "#DA942B", "night": "#EE9E33", "news": "#C8412F", "clean": "#3B74D6"}
+HL = {"doc": "#7A2E27", "field": "#DA942B", "night": "#EE9E33", "news": "#C8412F", "clean": "#3B74D6"}
 egypt = [{"id": 1, "name": "", "secs": 6, "still": True, "names": [], "cam": {"lon": 32, "lat": 27.2, "deg": 21}, "marks": [{"id": 2, "kind": "hl", "keys": ["EGY"], "when": "after"}, {"id": 3, "kind": "point", "style": "circle", "text": "", "lon": 32.5, "lat": 30.4, "rx": 95, "ry": 115, "when": "after"}]}]
 for look in HL:
     im = still(egypt, look); w, h = im.size; c = int(h * 1.6); im.crop(((w - c) // 2, 0, (w + c) // 2, h)).resize((480, 300), Image.LANCZOS).save(os.path.join(OUT, f"look-{look}.jpg"), quality=88)
