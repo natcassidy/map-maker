@@ -4,7 +4,8 @@ import { Line, MOVES } from './icons.jsx';
 import { clock, timed } from './maps.js';
 
 export function Shots({ ed }) {
-  const S = ed.state, total = ed.total(), C = ed.C, P = C.plan(S.shots);
+  const S = ed.state, total = ed.total(), C = ed.C, P = C.plan(S.shots), row = useRef(null);
+  useEffect(() => { const el = row.current; if (S.sel === S.shots.length - 1) el.scrollLeft = el.scrollWidth; else el.querySelector('.card.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }, [S.sel, S.shots.length]); /* the chosen card is always in sight, and after the last one also what adds another */
   return (<div className="shots">
     <div className="playrow">
       <button type="button" className="main play" onClick={ed.toggle}><svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path d={S.playing ? 'M1 1h4v14H1zM9 1h4v14H9z' : 'M1 0l13 8L1 16z'} fill="currentColor" /></svg>{S.playing ? 'Pause' : 'Play'}</button>
@@ -14,16 +15,16 @@ export function Shots({ ed }) {
       <span className="spare">+ 2 spare at the end</span>
       {S.short && <span role="status" className="short">{S.short.words}<button type="button" className="main" onClick={() => ed.setTotal(S.short.use)}>Use {S.short.use.toFixed(1)}</button></span>}
     </div>
-    <div className="cards" data-guide="cards">
+    <div className="cards" data-guide="cards" ref={row}>
       {S.shots.map((s, i) => { const how = C.motion(S.shots[i - 1], s); return (<div className="card-with-move" key={s.id}>
-        {how && <div className="how"><Line d={MOVES[how]} w={38} h={22} box="0 0 38 22" />{how}</div>}
+        {how && <div className="how"><Line d={MOVES[how]} w={38} h={22} box="0 0 38 22" />{how}{!s.stay && <button type="button" title={s.cut ? 'Let the camera travel to this shot' : 'Jump to this shot at once'} onClick={() => ed.setCut(i, !s.cut)}>{s.cut ? 'Travel' : 'Cut'}</button>}</div>}
         <div className={'card' + (i === S.sel && !S.playing ? ' on' : '')}>
           <button type="button" className="pic" aria-label={'Go to shot ' + (i + 1) + ', ' + s.name} onClick={() => ed.pickShot(i)}><canvas ref={ed.r('c' + s.id)} width="400" height="120" /><span ref={ed.r('b' + s.id)} /></button>
           <div className="cardhead"><ShotName ed={ed} s={s} i={i} /><label><input type="number" data-map="" aria-label={'Seconds for ' + s.name} min="0.5" max="120" step="0.5" value={s.secs} onChange={(e) => ed.setSecs(i, +e.target.value)} />s</label></div>
           <Things ed={ed} i={i} P={P} />
         </div>
       </div>); })}
-      <button type="button" className="next" onClick={() => ed.nextShot()}><Line d="M11 2v18M2 11h18" w={22} h={22} box="0 0 22 22" width={2.4} />Next shot<span>Find a place, or just drag the map</span></button>
+      <div className="adds"><button type="button" className="next" onClick={() => ed.nextShot()}><Line d="M11 2v18M2 11h18" w={22} h={22} box="0 0 22 22" width={2.4} />Next shot<span>Find a place, or just drag the map</span></button><button type="button" className="stay" title="A new shot with the same view, for when only what is on the map changes" onClick={() => ed.stayHere()}>Stay here</button></div>
     </div>
   </div>);
 }

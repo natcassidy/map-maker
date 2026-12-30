@@ -132,6 +132,7 @@ The owner sent a list of seven parts, kept as `design/next/PROMPT.md`, and said 
 | 2 | A play bar that shows the clip, "+ 4 more" on cards, renaming a shot, a first-time guide | Built. The owner should open the app and say where they hesitate |
 | 3 | "Then...", how a marker arrives, octagon badges, flags, "Link to...", glow | Built. Two of the test maps were remade with it in the app: `clips/7-french-claim.json` and `clips/8-front-line.json` |
 | 4 | The Area tool: fades in, spreads, grows, sweeps. Only over the sea, or only over land | Built. The two clips it was meant for: `clips/9-dash-line.json` and `clips/10-rise-and-fall.json` |
+| 5 | Camera angles Flat, Gentle and Low; "Cut" between two cards; "Stay here" | Built. `clips/11-cut-and-low.json` does all three. No empty corners at 1080p and 4K. Also mended: the picture hopped by about 1 percent at the start of every shot after the second |
 
 ### Watching someone use it (task 3.8)
 

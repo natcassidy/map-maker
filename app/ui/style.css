@@ -157,6 +157,7 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .views small { flex: none; font-size: 14px; color: #48626E; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pair .pick { min-height: 48px; }
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .trio .pick { min-height: 40px; padding: 0; text-align: center; }
 .icons { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .riders { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
 .icons .pick, .riders .pick { display: grid; place-items: center; height: 46px; padding: 0; }
@@ -283,6 +284,8 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .cards { display: flex; align-items: stretch; margin: -3px; padding: 3px; overflow-x: auto; }
 .card-with-move { flex: none; display: flex; align-items: stretch; }
 .how { flex: 0 0 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 0 4px; text-align: center; font-size: 14px; line-height: 1.15; font-weight: 600; color: #3D5863; }
+.how button { min-height: 30px; margin-top: 4px; padding: 0 10px; border: 1px solid #8FA9B3; border-radius: 15px; background: #FFFFFF; font-size: 13px; font-weight: 600; color: #7E0F48; }
+.how button:hover { border-color: #A81863; }
 .card { flex: 0 0 200px; width: 200px; height: 182px; display: flex; flex-direction: column; border: 2px solid #B4C7CE; border-radius: 6px; background: #EDF4F5; overflow: hidden; }
 .card.on { border-color: #A81863; }
 .card .pic { flex: none; }
@@ -312,6 +315,10 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .marks p { padding: 3px 6px; font-size: 14px; color: #48626E; }
 .next { flex: 0 0 150px; margin-left: 14px; min-height: 150px; padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 2px dashed #5E7B87; border-radius: 6px; background: none; font-weight: 600; }
 .next:hover { background: #E2ECEF; }
+.adds { flex: 0 0 150px; margin-left: 14px; display: flex; flex-direction: column; gap: 6px; }
+.adds .next { flex: 1; margin: 0; min-height: 0; padding: 6px 10px; }
+.adds .stay { flex: none; height: 40px; border: 2px dashed #5E7B87; border-radius: 6px; background: none; font-weight: 600; }
+.adds .stay:hover { background: #E2ECEF; }
 .next span { font-weight: 400; font-size: 14px; line-height: 1.2; color: #3D5863; }
 /* the three first notes */
 .guide { position: fixed; z-index: 25; width: 330px; padding: 16px 18px 12px; border-radius: 8px; background: #7E0F48; color: #FFFFFF; box-shadow: 0 0 0 3px #FFFFFF, 0 14px 36px rgba(10, 24, 30, .45); }
@@ -323,5 +330,5 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .guide i { position: absolute; bottom: -14px; width: 0; height: 0; margin-left: -12px; border: solid transparent; border-width: 14px 12px 0; border-top-color: #FFFFFF; }
 @media (max-width: 1240px) { .spare { display: none; } }
 @media (max-height: 790px) { /* a small window: everything still fits, with more room for the map */
-  .tools { gap: 3px; } .tools button { min-height: 60px; gap: 3px; font-size: 14px; } .card { height: 156px; } .next { min-height: 130px; } .shots { gap: 8px; padding: 8px 16px 12px; }
+  .tools { gap: 3px; } .tools button { min-height: 60px; gap: 3px; font-size: 14px; } .card { height: 156px; } .next { min-height: 130px; } .adds .next { min-height: 0; } .adds .next span { display: none; } .shots { gap: 8px; padding: 8px 16px 12px; }
 }

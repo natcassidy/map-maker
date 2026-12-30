@@ -147,10 +147,10 @@ function Views({ ed, m, own }) {
 }
 
 function Shot({ ed }) {
-  const S = ed.state, s = S.shots[S.sel], last = S.shots.length - 1, way = S.sel > 0 && s.marks.find((m) => m.kind === 'line' && m.follow);
+  const S = ed.state, s = S.shots[S.sel], last = S.shots.length - 1, angle = s.still ? 'flat' : s.angle === 'low' ? 'low' : 'gentle', way = S.sel > 0 && s.marks.find((m) => m.kind === 'line' && m.follow);
   return (<>
     {way && <div className="group"><p className="note">The camera follows the route in this shot.</p><button type="button" className="pick" onClick={() => ed.pickShot(S.sel, way.id)}>Set the zoom at each stop</button></div>}
-    <Tick checked={!!s.still} onChange={(e) => ed.shotSet({ still: e.target.checked || undefined })}>Flat and still<small>Stops the gentle drift and tilt.</small></Tick>
+    <div className="group"><span className="head">Camera angle</span><div className="trio">{[['flat', 'Flat'], ['gentle', 'Gentle'], ['low', 'Low']].map(([k, n]) => <Pick key={k} on={k === angle} onClick={() => ed.setAngle(k)}>{n}</Pick>)}</div><p className="note">{{ flat: 'Straight down, and quite still.', gentle: 'Leans back a little when it is close, and drifts slowly.', low: 'Looks along the ground, as if from a plane.' }[angle]}</p></div>
     <Tick checked={!!(s.names && s.names.length)} onChange={(e) => ed.shotSet({ names: e.target.checked ? 'auto' : [] })}>Names of countries<small>Small, wherever there is room.</small></Tick>
     <Tick checked={!!s.seas} onChange={(e) => ed.shotSet({ seas: e.target.checked || undefined })}>Names of seas</Tick>
     <div className="shotdo"><button type="button" className="quiet" disabled={S.sel === 0} onClick={() => ed.moveShot(-1)}>Move earlier</button><button type="button" className="quiet" disabled={S.sel === last} onClick={() => ed.moveShot(1)}>Move later</button><button type="button" className="quiet" disabled={!last} onClick={() => ed.removeShot()}>Delete shot</button></div>

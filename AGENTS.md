@@ -67,7 +67,7 @@ When easy and powerful conflict, easy wins.
 | `engine/engine.js` | The real map drawing engine, from stage 1. No dependencies |
 | `engine/data/` | Finished map data the engine reads. Built by `tools/`, so do not edit by hand |
 | `engine/fonts/` | Montserrat and Barlow, packaged |
-| `clips/*.json` | Ten test clips, and one clip in each look (`look-*.json`), in the format under "How a map is stored". `6-hormuz.json` has typed times, a fade and names of seas. `7-french-claim.json` and `8-front-line.json` have markers that fly in, move and pulse. `9-dash-line.json` and `10-rise-and-fall.json` have areas |
+| `clips/*.json` | Eleven test clips, and one clip in each look (`look-*.json`), in the format under "How a map is stored". `6-hormuz.json` has typed times, a fade and names of seas. `7-french-claim.json` and `8-front-line.json` have markers that fly in, move and pulse. `9-dash-line.json` and `10-rise-and-fall.json` have areas. `11-cut-and-low.json` cuts to a Low view and stays there |
 | `tools/export.py` | Clip to PNG frames to MP4. Also live preview and stills |
 | `tools/check_clip.py`, `tools/check_see_through.py`, `tools/check_geo.py` | Checks for finished videos and for map data |
 | `tools/fetch_data.py`, `build_geo.py`, `build_relief.py` | Rebuild `engine/data/` from the originals |
@@ -120,7 +120,8 @@ Do not reopen these without asking the owner.
 - **Moving the map never changes the clip by itself.** The app offers "Pan to here" (or "Zoom in to here"), "Change this shot" and "Go back". Play and Make video would leave the new view out, so they ask first (an agent added that, because the owner lost a zoom that way twice; the owner has not commented on it).
 - **Each stop of a route may have a view of its own,** when the camera follows that route: "Zoom at each stop". The owner asked for finer control of the zoom at each step on 28 December 2026. It is one view for each named stop, and the app works out the time between them. It is not the start of keyframes.
 - **The dashed arrow that shows where the camera will go stays.** The owner asked what it was, and said to leave it.
-- **The camera is never completely still.** It drifts gently, and tilts when close in. There are no sliders for this, only "Flat and still" on each shot.
+- **The camera is never completely still.** It drifts gently, and tilts when close in. There are no sliders for this, only three angles on each shot: Flat, Gentle and Low (30 December 2026).
+- **A shot may start with a cut** instead of the camera travelling there, and "Stay here" adds a shot that goes on with the same view (30 December 2026).
 - **Paper texture and folds belong to the map,** so they move and scale with it. They must never stick to the screen.
 - **Areas are clicked round their edge, point by point,** as a route is. Freehand drawing stays out.
 - **Routes are placed by hand.** They do not follow roads or railways.
@@ -136,7 +137,10 @@ Out of scope for this version: Windows, mobile, a web version, accounts, vertica
 { name, look: 'doc' | 'field' | 'night' | 'news' | 'clean',
   borders: { crimea: 'UKR' },              // choices about disputed land. Anything left out is drawn as whoever holds it
   shots: [ {
-    id, name, secs, still,                 // still = "Flat and still"
+    id, name, secs, still,                 // still = the angle "Flat"
+    angle: 'low',                          // looks along the ground, 45 degrees. Missing is "Gentle"
+    cut: true,                             // jumps to this shot instead of travelling
+    stay: shotId,                          // "Stay here": its view is always where that shot, the one before, ends
     set: 'shot' | 'total',                 // somebody typed this length, on the card or as a total: do not change it by itself
     cam: { lon, lat, deg },                // deg = how many degrees of longitude fit across the frame
     names: 'auto' | [countryKey],          // faint background country names: wherever there is room, or a list. [] is none
@@ -177,13 +181,13 @@ A marker (`icon`) may also have:
 - `how`: how it arrives. Missing is popping up, `'fly'` comes from the nearest edge of the frame, `'from'` slides out from behind the marker `src`.
 - `shape: 'octagon'`: black outline, and its words in white on a black strip underneath.
 
-A `line` may have `glow: true`, and one that hangs on a marker has `link: markId, elbow: true`. It has two points, or three if the maker moved its bend. The first is always where the marker is: `tidy` in `ui/maps.js` keeps it so, and removes the line when its marker goes. `tidy` runs after every change.
+A `line` may have `glow: true`, and one that hangs on a marker has `link: markId, elbow: true`. It has two points, or three if the maker moved its bend. The first is always where the marker is: `tidy` in `ui/maps.js` keeps it so, and removes the line when its marker goes. `tidy` runs after every change. It also keeps the view of a "Stay here" shot where the shot before it ends, and lets go of it when the shots are put in another order.
 
 `views` has one place for each point of a route. It counts only while the camera follows the route, and never for the last point: there the camera is at the `cam` of the shot. Whoever adds, moves or removes a point does the same to `views` (`viewsOf`, `setViews`, `carryView` in `ui/maps.js`).
 
 If `color` is missing, the look's default colour is used. `img` is the user's own picture: a 512 x 512 copy, written into the map file itself.
 
-On disk each map is `Maps/<id>.json`: the fields above, plus `format: 4`, `id`, `changed` (a date) and, for the four samples, `example: true`. If you change the format, raise the number and keep reading the old one. Format 1 had no `borders`, `set`, `seas`, `at` or `'auto'`, format 2 no `views`, format 3 no areas and none of `then`, `how`, `src`, `shape`, `link`, `elbow` and `glow`. All are read as they are.
+On disk each map is `Maps/<id>.json`: the fields above, plus `format: 4`, `id`, `changed` (a date) and, for the four samples, `example: true`. If you change the format, raise the number and keep reading the old one. Format 1 had no `borders`, `set`, `seas`, `at` or `'auto'`, format 2 no `views`, format 3 no areas and none of `then`, `how`, `src`, `shape`, `link`, `elbow`, `glow`, `angle`, `cut` and `stay`. All are read as they are.
 
 ## The app
 
@@ -338,6 +342,9 @@ Things that will catch you out:
 - **Mountains are blended between two levels at all times,** so they never pop. Sharp ones exist only for some places (see `data/SOURCES.md`), and melt into the soft ones over 2.5 degrees round the edge. Do not switch a whole frame from soft to sharp: in a fast zoom that snaps.
 - **Check the 4K file too, not only 1080p.** 4K uses sharper mountains, so it can fail where 1080p passes. That has happened.
 - **Chromium moves perfectly level or upright lines in hops of about a fifth of a pixel.** Slow drifts show this on straight desert borders if you measure it, not if you look. Drawing at double size and shrinking would cure it.
+- **How far a shot leans is `tiltOf(shot, cam)`,** never `tiltFor` by itself. A Low shot needs a much larger flat map (`room`), so one Low shot makes every frame of its clip slower to draw. All frames of a clip use the same size, or a move from Gentle to Low would redraw everything every time. Clips without one stay as fast as they were.
+- **In a Low shot, names are placed where they are seen** (`M.V` in `plot`): further away there is less room between things. In all others they are placed as on a flat map, as before.
+- **A shot starts from `o.from`,** worked out in `origin`: exactly where the camera was when the shot before ended. It used to start as if that shot had drifted for its whole length, and the picture hopped by about 1 percent at the start of every shot after the second.
 - **Mark sizes scale from a 1280-pixel-wide frame.** Do not hard-code pixel sizes.
 - **A camera that follows a route makes one smooth move** (`chase`), from the view before to the view of its shot. It leans towards the front of the route only as far as it must to keep that in sight. It used to go to the start of the route, wait, and rush to the last view, which the owner called "out of control". `test/camera.mjs` measures jolts and counts separate moves. With `views` it is one such move from each view to the next (`ride`), the front of the route arrives at a stop together with the camera, and waits at the start if that has a view. `passes(shots, n)` says when the route is at each point, and `calm` how long the shot should be.
 - **A route is 128 short straight pieces between each two points** (`FINE`). With 16, corners showed when the camera came close to a long route. If you need to know which stretch a piece belongs to, work it out from the length of `trace`, not from the number.

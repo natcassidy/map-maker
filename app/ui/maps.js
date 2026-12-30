@@ -36,6 +36,7 @@ export const pinned = (all, i) => all[i].marks.some(timed) || stepsIn(all, all[i
 export const called = (m) => (m.kind === 'hl' ? (m.keys.length > 1 ? hlName(m.keys).replace('Highlight ', '') : C().names[m.keys[0]] || 'Highlight') : m.text || String(m.name || '').replace(/^[A-Z][a-z]+: /, ''));
 /* After any change: steps of a shot that is gone go too, and so does a line whose marker is gone. Changes the shots it is given */
 export function tidy(shots) {
+  shots.forEach((s, i) => { if (s.stay === undefined) return; const o = shots[i - 1]; if (!o || o.id !== s.stay || s.cut || (o.angle || '') !== (s.angle || '') || !o.still !== !s.still) { delete s.stay; return; } const c = C().ends(shots, i - 1); if (Math.abs(c.deg - s.cam.deg) + Math.abs(c.lon - s.cam.lon) + Math.abs(c.lat - s.cam.lat) > 1e-9) s.cam = c; }); /* "Stay here": it begins exactly where the shot before it ends */
   const ids = new Set(shots.map((s) => s.id)), marks = shots.flatMap((s) => s.marks), by = new Map(marks.map((m) => [m.id, m]));
   shots.forEach((s) => { if (s.marks.some((m) => m.link && !by.has(m.link))) s.marks = s.marks.filter((m) => !m.link || by.has(m.link)); s.marks.forEach((m) => {
     if (m.then) { const left = m.then.filter((z) => ids.has(z.shot)); if (!left.length) delete m.then; else if (left.length < m.then.length) m.then = left; }
@@ -47,7 +48,7 @@ export const seconds = (text) => Math.round(parseFloat(String(text).replace(',',
 
 /* the shortest a shot can be and still look good */
 export const shortest = (s, i, all) => {
-  const lead = i ? (s.marks.some((m) => m.follow) ? 2.4 + s.marks.reduce((a, m) => a + (m.follow && m.views ? m.views.filter(Boolean).length : 0), 0) : 1.5) : .2, tail = i ? .4 : 0; let t = lead, most = Math.max(i ? 1.5 : .8, lead + tail);
+  const lead = i && !s.stay && !(s.cut && !s.marks.some((m) => m.follow)) ? (s.marks.some((m) => m.follow) ? 2.4 + s.marks.reduce((a, m) => a + (m.follow && m.views ? m.views.filter(Boolean).length : 0), 0) : 1.5) : .2, tail = i ? .4 : 0; let t = lead, most = Math.max(i ? 1.5 : .8, lead + tail);
   s.marks.forEach((m) => { if (timed(m)) { most = Math.max(most, m.at + .5); t = Math.max(lead, m.at + .5); } else { t += m.when === 'moving' ? .3 : { hl: 1, line: 1.6, point: .8, icon: .6, area: 1 }[m.kind]; most = Math.max(most, t + tail); } }); if (all) stepsIn(all, s).forEach((z) => { most = Math.max(most, z.at + LASTS[z.do] + .1); }); return Math.round(most * 100) / 100;
 };
 /* Gives the shots new lengths. A thing with a typed time stays at that moment of the clip, as long as its shot is still on then; if not, it moves along with its shot. Changes the shots it is given */
@@ -100,7 +101,7 @@ export function lightUp(a, b) {
 /* a copy with ids of its own. Whatever points at a shot or at another thing points at the copy of it */
 export const fresh = (shots) => {
   const to = new Map(); shots.forEach((s) => { to.set('s' + s.id, newId()); s.marks.forEach((m) => to.set('m' + m.id, newId())); });
-  return copyShots(shots).map((s) => ({ ...s, id: to.get('s' + s.id), marks: s.marks.map((m) => ({ ...m, id: to.get('m' + m.id), ...(m.link ? { link: to.get('m' + m.link) } : {}), ...(m.src ? { src: to.get('m' + m.src) } : {}), ...(m.then ? { then: m.then.map((z) => ({ ...z, id: newId(), shot: to.get('s' + z.shot) })) } : {}) })) }));
+  return copyShots(shots).map((s) => ({ ...s, id: to.get('s' + s.id), ...(s.stay !== undefined ? { stay: to.get('s' + s.stay) } : {}), marks: s.marks.map((m) => ({ ...m, id: to.get('m' + m.id), ...(m.link ? { link: to.get('m' + m.link) } : {}), ...(m.src ? { src: to.get('m' + m.src) } : {}), ...(m.then ? { then: m.then.map((z) => ({ ...z, id: newId(), shot: to.get('s' + z.shot) })) } : {}) })) }));
 };
 
 /* put into "My maps" the first time the app is opened */

@@ -153,24 +153,27 @@
   function ruler(s, size) { RULER = RULER || document.createElement('canvas').getContext('2d'); RULER.font = '700 80px Montserrat, sans-serif'; return RULER.measureText(s).width * size / 80; }
   function sums(on) { var o = new Int32Array((NX + 1) * (NY + 1)); for (var j = 0; j < NY; j++) for (var i = 0, r = 0; i < NX; i++) { r += on[j * NX + i]; o[(j + 1) * (NX + 1) + i + 1] = o[j * (NX + 1) + i + 1] + r; } return o; }
   function within(o, i0, j0, i1, j1) { var n = NX + 1; return o[j1 * n + i1] - o[j0 * n + i1] - o[j1 * n + i0] + o[j0 * n + i0]; }
-  function landOf(key, cam) { /* which cells of the frame are in this country. Without a key: which are land */
-    var id = [NOW, key, cam.lon.toFixed(4), cam.lat.toFixed(4), cam.deg.toFixed(4)].join(); if (GRID[id]) return GRID[id]; if (Object.keys(GRID).length > 600) GRID = {};
-    var k = 1280 / (cam.deg * D), ox = mx(cam.lon) - 640 / k, oy = my(cam.lat) - 360 / k, h = CELL / k, cut = [], on = new Uint8Array(NX * NY), j, i;
+  /* `V`: how the ground is seen, for a shot that leans far back. In others the names are placed as on a flat map */
+  function landOf(key, cam, V) { /* which cells of the frame are in this country. Without a key: which are land */
+    var id = [NOW, key, cam.lon.toFixed(4), cam.lat.toFixed(4), cam.deg.toFixed(4), V ? 'low' : ''].join(); if (GRID[id]) return GRID[id]; if (Object.keys(GRID).length > 600) GRID = {};
+    var k = 1280 / (cam.deg * D), ox = mx(cam.lon) - 640 / k, oy = my(cam.lat) - 360 / k, h = CELL / k, cut = [], on = new Uint8Array(NX * NY), j, i, row = null, wideAt, low = oy + 720 / k, far = 1280 / k;
     for (j = 0; j < NY; j++) cut.push([]);
-    var turns = [-1, 0, 1].filter(function (s) { return ox < Math.PI + s * 2 * Math.PI && ox + 1280 / k > -Math.PI + s * 2 * Math.PI; }), rings = key ? PLACE[key].rings : [].concat.apply([], Object.keys(PLACE).filter(function (q) { return !PLACE[q].state && !PLACE[q].gone; }).map(function (q) { return PLACE[q].rings; }));
+    if (V) { row = []; wideAt = []; for (j = 0; j < NY; j++) { var e0 = V.back(0, (j + .5) * CELL), e1 = V.back(1280, (j + .5) * CELL); row.push(my(e0[1])); wideAt.push(mx(e1[0]) - mx(e0[0])); } oy = my(V.back(0, 0)[1]); low = my(V.back(0, 720)[1]); far = wideAt[0]; ox = mx(cam.lon) - far / 2; }
+    var turns = [-1, 0, 1].filter(function (s) { return ox < Math.PI + s * 2 * Math.PI && ox + far > -Math.PI + s * 2 * Math.PI; }), rings = key ? PLACE[key].rings : [].concat.apply([], Object.keys(PLACE).filter(function (q) { return !PLACE[q].state && !PLACE[q].gone; }).map(function (q) { return PLACE[q].rings; }));
     rings.forEach(function (r) {
-      if (r.b[3] < oy || r.b[1] > oy + 720 / k || !turns.some(function (s) { return r.b[2] + s * 2 * Math.PI > ox && r.b[0] + s * 2 * Math.PI < ox + 1280 / k; })) return; var a = r.lod[COARSE * D < h / 2 ? 1 : 0] || r.lod[0];
-      for (var q = 2; q < a.length; q += 2) { var y0 = a[q - 1], y1 = a[q + 1], lo = Math.max(0, Math.ceil((Math.min(y0, y1) - oy) / h - .5)), hi = Math.min(NY - 1, Math.ceil((Math.max(y0, y1) - oy) / h - .5) - 1); for (var w = lo; w <= hi; w++) cut[w].push(a[q - 2] + (a[q] - a[q - 2]) * (oy + (w + .5) * h - y0) / (y1 - y0)); }
+      if (r.b[3] < oy || r.b[1] > low || !turns.some(function (s) { return r.b[2] + s * 2 * Math.PI > ox && r.b[0] + s * 2 * Math.PI < ox + far; })) return; var a = r.lod[COARSE * D < h / 2 ? 1 : 0] || r.lod[0];
+      if (row) for (var g = 2; g < a.length; g += 2) { var t0 = Math.min(a[g - 1], a[g + 1]), t1 = Math.max(a[g - 1], a[g + 1]); if (t1 <= row[0] || t0 > row[NY - 1]) continue; var f0 = 0, f1 = NY; while (f0 < f1) { var f = f0 + f1 >> 1; if (row[f] < t0) f0 = f + 1; else f1 = f; } for (; f0 < NY && row[f0] < t1; f0++) cut[f0].push(a[g - 2] + (a[g] - a[g - 2]) * (row[f0] - a[g - 1]) / (a[g + 1] - a[g - 1])); }
+      else for (var q = 2; q < a.length; q += 2) { var y0 = a[q - 1], y1 = a[q + 1], lo = Math.max(0, Math.ceil((Math.min(y0, y1) - oy) / h - .5)), hi = Math.min(NY - 1, Math.ceil((Math.max(y0, y1) - oy) / h - .5) - 1); for (var w = lo; w <= hi; w++) cut[w].push(a[q - 2] + (a[q] - a[q - 2]) * (oy + (w + .5) * h - y0) / (y1 - y0)); }
       if (!key) fill(); /* all land: every ring by itself, because an enclave is land too */
     });
-    function fill() { for (var j = 0; j < NY; j++) { if (!cut[j].length) continue; var c = cut[j].sort(function (a, b) { return a - b; }); cut[j] = []; turns.forEach(function (s) { for (var n = 0; n + 1 < c.length; n += 2) { var a = Math.max(0, Math.ceil((c[n] + s * 2 * Math.PI - ox) / h - .5)), b = Math.min(NX - 1, Math.floor((c[n + 1] + s * 2 * Math.PI - ox) / h - .5)); for (var i = a; i <= b; i++) on[j * NX + i] = 1; } }); } }
+    function fill() { for (var j = 0; j < NY; j++) { if (!cut[j].length) continue; var c = cut[j].sort(function (a, b) { return a - b; }); cut[j] = []; if (row) { ox = mx(cam.lon) - wideAt[j] / 2; h = wideAt[j] / NX; } turns.forEach(function (s) { for (var n = 0; n + 1 < c.length; n += 2) { var a = Math.max(0, Math.ceil((c[n] + s * 2 * Math.PI - ox) / h - .5)), b = Math.min(NX - 1, Math.floor((c[n + 1] + s * 2 * Math.PI - ox) / h - .5)); for (var i = a; i <= b; i++) on[j * NX + i] = 1; } }); } }
     fill();
     var o = sums(on), r = [NX, NY, 0, 0]; for (j = 0; j < NY; j++) for (i = 0; i < NX; i++) if (on[j * NX + i]) { if (i < r[0]) r[0] = i; if (i >= r[2]) r[2] = i + 1; if (j < r[1]) r[1] = j; r[3] = j + 1; } o.around = r; return (GRID[id] = o); /* around: the box of cells it is in, to look no further */
   }
-  function taken(marks, cam) { /* which cells routes, markers, labels and their words cover */
+  function taken(marks, cam, V) { /* which cells routes, markers, labels and their words cover */
     var k = 1280 / (cam.deg * D), on = new Uint8Array(NX * NY);
     function fill(x0, y0, x1, y1) { for (var j = Math.max(0, Math.floor(y0 / CELL)); j <= Math.min(NY - 1, Math.floor(y1 / CELL)); j++) for (var i = Math.max(0, Math.floor(x0 / CELL)); i <= Math.min(NX - 1, Math.floor(x1 / CELL)); i++) on[j * NX + i] = 1; }
-    function px(x, y) { return [640 + (x - mx(cam.lon)) * k, 360 + (y - my(cam.lat)) * k]; }
+    function px(x, y) { return V ? V.proj(x, y) : [640 + (x - mx(cam.lon)) * k, 360 + (y - my(cam.lat)) * k]; }
     marks.forEach(function (m) {
       if (m.kind === 'hl' || (m.kind === 'area' && !m.text)) return; m = byCamera(m, cam.lon);
       if (m.kind === 'area') { var c = middle(m), e = px(mx(c[0]), my(c[1])), hw = ruler(m.text.toUpperCase(), 24) * .56 + 6; fill(e[0] - hw, e[1] - 16, e[0] + hw, e[1] + 16); return; }
@@ -189,7 +192,7 @@
   }
   /* In which shot the name of a lit country found the place it has in shot i. It stays where it was first written for as long as it can be read there; once the camera has left it behind, or it has become too small for what there is room for, it moves to the best place in the new shot */
   function stands(shots, key, from, i) {
-    var at = from; for (var j = from + 1; j <= i; j++) { var p = placeName(shots, at, key, 0), c = shots[j].cam, k = 1280 / (c.deg * D), x = p && p.lon - c.lon, q = placeName(shots, j, key, 0), s = p ? p.z * p.deg / c.deg : 0; if (s >= 12.5 && (!q || s > .55 * q.z) && Math.abs(x - 360 * Math.round(x / 360)) * D * k < 600 && Math.abs(my(p.lat) - my(c.lat)) * k < 335) continue; if (q) at = j; } return at;
+    var at = from; for (var j = from + 1; j <= i; j++) { var p = placeName(shots, at, key, 0), c = shots[j].cam, k = 1280 / (c.deg * D), x = p && p.lon - c.lon, q = placeName(shots, j, key, 0), s = p ? p.z * p.deg / c.deg : 0, J = p && (steep(shots[j]) || shots[j].stay) && plotted(shots, j), e = J && flat(J, mx(nearest(p.lon, c.lon)), my(p.lat)), hw = J && (p.rot ? s * .6 : ruler(EN[key].toUpperCase(), s) * (p.two ? .36 : .62)); if (J && shots[j].stay && s >= 11 && Math.abs(e[0] - 640) + hw < 634) continue; if (J && J.V) { if (s >= 12.5 && Math.abs(e[0] - 640) + hw < 628 && Math.abs(e[1] - 360) < 335 && !steep(shots[at]) === !steep(shots[j])) continue; } else if (s >= 12.5 && (!q || s > .55 * q.z) && Math.abs(x - 360 * Math.round(x / 360)) * D * k < 600 && Math.abs(my(p.lat) - my(c.lat)) * k < 335) continue; if (q) at = j; } return at;
   }
   /* The quiet names of a shot, as keys: countries, and seas as '~' with their number. `names` is a list made by hand, or 'auto': as many as fit. `seas` puts names on the water. */
   var MOST = 14;
@@ -203,11 +206,12 @@
       some.sort(function (a, b) { return b[1] - a[1] || (a[0] < b[0] ? -1 : 1); }).slice(0, 40).forEach(function (q) { if (list.length < MOST && (M.at[q[0] + '-'] = nameIn(M, q[0], 2))) list.push(q[0]); });
     }
     if (s.seas) list = list.concat(water(M));
+    if (i && plan(shots)[i].stay) { var was = quiet(shots, i - 1), W = plotted(shots, i - 1); list.forEach(function (n) { var p = was.indexOf(n) >= 0 && W.at[n + '-'], e, hw; if (!p) return; e = flat(M, mx(nearest(p.lon, cam.lon)), my(p.lat)); hw = (p.lines ? Math.max.apply(null, p.lines.map(function (t) { return ruler(t, p.z); })) : ruler(EN[n].toUpperCase(), 15) * 1.24) / 2; if (!within(M.now, Math.max(0, Math.floor((e[0] - hw) / CELL)), Math.max(0, Math.floor((e[1] - 9) / CELL)), Math.min(NX, Math.ceil((e[0] + hw) / CELL)), Math.min(NY, Math.ceil((e[1] + 9) / CELL)))) M.at[n + '-'] = p; }); } /* the same view goes on: names stay where they are, if nothing new lies there */
     return (M.quiet = list);
   }
   function water(M) { /* names on the sea: only where they fit on open water, big seas first */
-    var cam = M.cam, k = M.k, side = Math.ceil(44 / CELL), land = landOf('', cam), got = [], full = []; SEAS.forEach(function (r, n) {
-      if (r[1] === 'Canal' || got.length >= 9 || M.said[r[0].toLowerCase()] || /* somebody wrote it there already */ got.some(function (g) { return SEAS[+g.slice(1)][0] === r[0]; })) return; var turn = 360 * Math.round((cam.lon - r[3]) / 360), x = 640 + mx(r[3] + turn - cam.lon) * k, y = 360 + (my(r[4]) - my(cam.lat)) * k, W = mx(r[5][2] - r[5][0]) * k, H = (my(r[5][1]) - my(r[5][3])) * k, two = halves(r[0]), best = null;
+    var cam = M.cam, k = M.k, side = Math.ceil(44 / CELL), land = landOf('', cam, M.V), got = [], full = []; SEAS.forEach(function (r, n) {
+      if (r[1] === 'Canal' || got.length >= 9 || M.said[r[0].toLowerCase()] || /* somebody wrote it there already */ got.some(function (g) { return SEAS[+g.slice(1)][0] === r[0]; })) return; var turn = 360 * Math.round((cam.lon - r[3]) / 360), at = flat(M, mx(r[3] + turn), my(r[4])), x = at[0], y = at[1], near = M.V ? at[2] : 1, W = mx(r[5][2] - r[5][0]) * k * near, H = (my(r[5][1]) - my(r[5][3])) * k * (M.V ? near * near * Math.cos(LOW * D) : 1), two = halves(r[0]), best = null;
       if (x < -200 || x > 1480 || y < -150 || y > 870 || W < 60) return;
       [[r[0]], two].forEach(function (l, way) {
         if (!l) return; var one = Math.max.apply(null, l.map(function (t) { return ruler(t, 1) + .1 * (t.length - 1); })), z = Math.min(23, .8 * W / one, H / (way ? 2.6 : 1.3)); if (z < 12.5) return; z = Math.floor(z); if (best && best.z >= z - 3) return; /* one line, unless two can be a good deal bigger */
@@ -226,7 +230,8 @@
     function list(on) { return [].concat.apply([], shots.map(function (z, a) { return on || a <= i ? [].concat.apply([], z.marks.map(function (m) { return typeof m.until === 'number' && i >= m.until ? [] : (P ? everywhere(shots, P, m, a, i, on) : [m]).map(function (q) { return Object.assign({}, q, { home: z.cam, shot: a }); }); })) : []; })); }
     var all = list(true), marks = list(false);
     /* A highlighted country keeps its name in the shots after this one, so it also makes room for what comes later. The quiet names belong to one shot. */
-    var M = { cam: cam, k: 1280 / (cam.deg * D), now: taken(marks, cam), full: taken(all, cam), at: {}, beside: [], lit: {}, said: {} }, keys = []; marks.forEach(function (m) { if (m.text) M.said[m.text.toLowerCase()] = 1; }); marks.forEach(function (m) { if (m.kind === 'hl') m.keys.forEach(function (q) { if (m.noname) M.lit[q] = 1; /* nor as a faint name, before it lights up */ else if (PLACE[q] && keys.indexOf(q) < 0) keys.push(q); }); });
+    var V = steep(shots[i]) ? view({ width: 1280, height: 720 }, { lon: cam.lon, lat: cam.lat, deg: cam.deg, tilt: LOW }) : null;
+    var M = { cam: cam, V: V, k: 1280 / (cam.deg * D), now: taken(marks, cam, V), full: taken(all, cam, V), at: {}, beside: [], lit: {}, said: {} }, keys = []; marks.forEach(function (m) { if (m.text) M.said[m.text.toLowerCase()] = 1; }); marks.forEach(function (m) { if (m.kind === 'hl') m.keys.forEach(function (q) { if (m.noname) M.lit[q] = 1; /* nor as a faint name, before it lights up */ else if (PLACE[q] && keys.indexOf(q) < 0) keys.push(q); }); });
     keys.forEach(function (q) { M.lit[q] = 1; M.at[q] = nameIn(M, q, 0); }); keys.forEach(function (q) { if (!M.at[q]) M.at[q] = beside(M, q, keys); }); return M;
   }
   /* Every place where a thing is during shot i, and with `on` in the shots after it too. Names keep clear of all of them, or they would jump when it moves */
@@ -239,10 +244,11 @@
     var best = null, i = -1; while ((i = t.indexOf(' ', i + 1)) > 0) { var d = Math.abs(t.length - 1 - 2 * i); if (!best || d < best.d) best = { d: d, i: i }; } return best && [t.slice(0, best.i), t.slice(best.i + 1)];
   }
   function onLand(x, y) { COUNTRIES = COUNTRIES || Object.keys(PLACE).filter(function (q) { return !PLACE[q].state; }); return COUNTRIES.some(function (q) { if (PLACE[q].gone) return false; var b = PLACE[q].box; return y >= b[1] && y <= b[3] && inside(q, x, y); }); }
-  function toMap(M, x, y, o) { o.lon = (mx(M.cam.lon) + (x - 640) / M.k) / D; o.lat = ilat(my(M.cam.lat) + (y - 360) / M.k); o.deg = M.cam.deg; return o; }
+  function flat(M, x, y) { return M.V ? M.V.proj(x, y) : [640 + (x - mx(M.cam.lon)) * M.k, 360 + (y - my(M.cam.lat)) * M.k]; }
+  function toMap(M, x, y, o) { if (M.V) { var q = M.V.back(x, y); o.lon = q[0]; o.lat = q[1]; o.deg = M.cam.deg; return o; } o.lon = (mx(M.cam.lon) + (x - 640) / M.k) / D; o.lat = ilat(my(M.cam.lat) + (y - 360) / M.k); o.deg = M.cam.deg; return o; }
   function nameIn(M, key, faint) {
-    var cam = M.cam, k = M.k, at = spot(key, cam), full = faint ? M.now : M.full; if (!at) return null;
-    var land = landOf(key, cam), u = [640 + (mx(at.lon) - mx(cam.lon)) * k, 360 + (my(at.lat) - my(cam.lat)) * k], t = EN[key].toUpperCase(), best = null, two = !faint && halves(t), size = function (x) { return ruler(x, 1) + .24 * (x.length - 1); }, wide = size(t), wide2 = two && Math.max(size(two[0]), size(two[1]));
+    var cam = M.cam, k = M.k, at = M.V ? { lon: PLACE[key].at[0], lat: PLACE[key].at[1] } : spot(key, cam), full = faint ? M.now : M.full; if (!at) return null;
+    var land = landOf(key, cam, M.V), u = flat(M, mx(M.V ? nearest(at.lon, cam.lon) : at.lon), my(at.lat)); if (M.V && (Math.abs(u[0] - 640) > 550 || Math.abs(u[1] - 360) > 300)) { var ar = land.around; if (ar[2] <= ar[0]) return null; u = [(ar[0] + ar[2]) * CELL / 2, (ar[1] + ar[3]) * CELL / 2]; at = null; } var t = EN[key].toUpperCase(), best = null, two = !faint && halves(t), size = function (x) { return ruler(x, 1) + .24 * (x.length - 1); }, wide = size(t), wide2 = two && Math.max(size(two[0]), size(two[1]));
     (faint ? [0] : two ? [0, 2, 1] : [0, 1]).forEach(function (way) { var rot = way === 1, less = [0, 16, 5][way]; /* one line, upright; in two lines; or on its side */ for (var z = faint ? 15 : 34; z >= (faint ? 15 : 12); z -= 2) {
       var w = Math.ceil(((way === 2 ? wide2 : wide) * z + (faint ? 4 : 26)) / CELL), h = Math.ceil((z * (way === 2 ? 2.1 : .9) + (faint ? 0 : 8)) / CELL), a = rot ? h : w, b = rot ? w : h, all = a * b; if (best && best.s > 1.1 * z - less) break;
       var r = land.around, slack = faint ? 2 : 0, side = faint === 2 ? 5 : 2, j1 = Math.min(NY - side, r[3] + slack), q1 = Math.min(NX - side, r[2] + slack * 4); for (var j = Math.max(side, r[1] - slack); j + b <= j1; j++) for (var q = Math.max(side, r[0] - slack * 4); q + a <= q1; q++) {
@@ -251,13 +257,13 @@
         var hit = within(full, q, j, q + a, j + b); if (hit) { if (faint) continue; s -= 10 + Math.min(14, hit * .6); if (best && s <= best.s) continue; } best = { s: s, x: x, y: y, z: z, way: way };
       }
     } });
-    if (!best) return faint && faint !== 2 && !within(full, Math.max(0, Math.floor(u[0] / CELL - wide)), Math.max(0, Math.floor(u[1] / CELL - 1)), Math.min(NX, Math.ceil(u[0] / CELL + wide)), Math.min(NY, Math.ceil(u[1] / CELL + 1))) ? at : null;
+    if (!best) return faint && faint !== 2 && !within(full, Math.max(0, Math.floor(u[0] / CELL - wide)), Math.max(0, Math.floor(u[1] / CELL - 1)), Math.min(NX, Math.ceil(u[0] / CELL + wide)), Math.min(NY, Math.ceil(u[1] / CELL + 1))) && at ? at : null;
     if (Math.hypot(best.x - u[0], best.y - u[1]) < CELL) { best.x = u[0]; best.y = u[1]; } return toMap(M, best.x, best.y, { z: faint ? 0 : best.z, rot: best.way === 1, two: best.way === 2 && two });
   }
   function beside(M, key, keys) { /* the name does not fit inside: next to its largest part, clear of everything else */
     var cam = M.cam, k = M.k, big = null, cx = mx(cam.lon), cy = my(cam.lat), z = 19, t = EN[key].toUpperCase(), w = ruler(t, z) + .14 * z * (t.length - 1), best = null;
-    var own = landOf(key, cam); PLACE[key].rings.forEach(function (r) {
-      var s = 2 * Math.PI * Math.round((cx - (r.b[0] + r.b[2]) / 2) / 2 / Math.PI), b = [Math.max(0, 640 + (r.b[0] + s - cx) * k), Math.max(0, 360 + (r.b[1] - cy) * k), Math.min(1280, 640 + (r.b[2] + s - cx) * k), Math.min(720, 360 + (r.b[3] - cy) * k)]; if (b[2] < b[0] || b[3] < b[1]) return;
+    var own = landOf(key, cam, M.V); if (M.V && within(own, 0, 0, NX, NY) < 8) return null; /* it only peeps in at the far edge */ PLACE[key].rings.forEach(function (r) {
+      var s = 2 * Math.PI * Math.round((cx - (r.b[0] + r.b[2]) / 2) / 2 / Math.PI), tl = flat(M, r.b[0] + s, r.b[1]), br = flat(M, r.b[2] + s, r.b[3]), b = [Math.max(0, tl[0]), Math.max(0, tl[1]), Math.min(1280, br[0]), Math.min(720, br[1])]; if (b[2] < b[0] || b[3] < b[1]) return;
       b.a = (b[2] - b[0]) * (b[3] - b[1]); b.seen = b.a / Math.max(1e-9, (r.b[2] - r.b[0]) * (r.b[3] - r.b[1]) * k * k); if (!big || b.a > big.a) big = b;
     });
     if (!big) return null; var mX = (big[0] + big[2]) / 2, mY = (big[1] + big[3]) / 2, rx = Math.max(9, (big[2] - big[0]) / 2) + 12, ry = Math.max(9, (big[3] - big[1]) / 2) + 10;
@@ -266,8 +272,8 @@
       if (!q[1]) { var j0 = Math.floor((y - z / 2) / CELL), j1 = Math.ceil((y + z / 2) / CELL), a = Math.floor(big[0] / CELL), b = Math.min(NX, Math.ceil(big[2] / CELL)); while (a < b - 1 && !within(own, a, j0, a + 1, j1)) a++; while (b > a + 1 && !within(own, b - 1, j0, b, j1)) b--; if (b - a > 1) x = q[0] > 0 ? b * CELL + 12 + w / 2 : a * CELL - 12 - w / 2; } /* close to the border at that height, not to the widest part */
       if (x - w / 2 < 24 || x + w / 2 > 1256 || y - z / 2 < 24 || y + z / 2 > 696) return;
       var c = [Math.floor((x - w / 2) / CELL), Math.floor((y - z / 2) / CELL), Math.ceil((x + w / 2) / CELL), Math.ceil((y + z / 2) / CELL)], all = (c[2] - c[0]) * (c[3] - c[1]), bad = within(M.full, c[0], c[1], c[2], c[3]);
-      keys.forEach(function (o) { bad += within(landOf(o, cam), c[0], c[1], c[2], c[3]) * (o === key ? .5 : 1); }); M.beside.forEach(function (r) { if (r[0] < c[2] && r[2] > c[0] && r[1] < c[3] && r[3] > c[1]) bad += all; });
-      var on = 0; if (bad / all < .4) [-.45, -.2, .1, .45].forEach(function (f) { if (onLand(cx + (x + f * w - 640) / k, cy + (y - 360) / k)) on++; }); /* rather over the sea than over a neighbour, or it seems to be the neighbour's name */
+      keys.forEach(function (o) { bad += within(landOf(o, cam, M.V), c[0], c[1], c[2], c[3]) * (o === key ? .5 : 1); }); M.beside.forEach(function (r) { if (r[0] < c[2] && r[2] > c[0] && r[1] < c[3] && r[3] > c[1]) bad += all; });
+      var on = 0; if (bad / all < .4) [-.45, -.2, .1, .45].forEach(function (f) { var g = M.V && M.V.back(x + f * w, y); if (g ? onLand(mx(g[0]), my(g[1])) : onLand(cx + (x + f * w - 640) / k, cy + (y - 360) / k)) on++; }); /* rather over the sea than over a neighbour, or it seems to be the neighbour's name */
       if (on && big.seen < .35) return; /* and never over a neighbour when only a corner of the country is in the picture */
       bad = bad / all + n * .02 + on * .04; if (bad < .5 && (!best || bad < best.bad)) best = { bad: bad, x: x, y: y, c: c };
     });
@@ -276,11 +282,11 @@
 
   /* ---- looks ---- */
   var LOOKS = {
-    doc: { name: 'Documentary', water: '#6C9FC0', ring: ['#76A8C7', '#86B4CF', '#A0C6DA'], tint: ['#DCCBA0', '#D8C698', '#E1D1A9', '#DAC99D'], coast: '#2E2A20', border: 'rgba(60,45,28,.38)', river: '#6C9FC0', sea: ['#E6F1F7', 'rgba(70,118,150,0)'], text: '#2B2418', halo: 'rgba(238,226,196,.8)', hl: ['#7A2E27', '#2F5E4C', '#5E3460', '#33427E', '#94801F'], line: '#D8342A', pen: '#A3200F', edge: 'rgba(24,18,10,.8)', edgeW: [1.5, .8], isles: 1, relief: 1, paper: .26, vig: .5, dim: ['#3A2810', 0], hla: .74 },
-    field: { name: 'Field notes', water: '#8DA9A4', ring: ['#97B1AB', '#A3BAB3', '#B3C7BE'], tint: ['#EADDC1', '#E6D7B8', '#EEE3CB', '#E8DBC0'], coast: '#4C4A3C', border: 'rgba(90,72,48,.42)', river: '#7D9A95', sea: ['#48696A', 'rgba(150,178,172,.75)'], text: '#352C20', halo: 'rgba(242,231,208,.85)', hl: ['#D9902A', '#B5402A', '#2F6F66', '#33548C', '#75456F'], line: '#A92B1B', pen: '#A3200F', edge: '#FFFAEE', relief: .85, paper: .42, fold: 1, vig: .4, dim: ['#3A2810', .17], hla: .84 },
-    night: { name: 'After dark', water: '#0B1218', ring: ['#0D171F', '#111E27', '#152833'], tint: ['#24323C', '#273842', '#212E37', '#25353F'], coast: '#6C8A99', border: 'rgba(150,180,195,.26)', river: '#111D26', sea: ['#6F98AC', 'rgba(11,18,24,.7)'], text: '#D5E0E5', halo: 'rgba(12,20,27,.8)', hl: ['#EFA137', '#D9533B', '#3FA595', '#5B8FE0', '#B277C4'], line: '#8FDCF2', pen: '#FFF1D2', edge: '#FFE9C4', relief: .8, paper: .1, vig: .62, glow: 1, dim: ['#04080b', .4], hla: .86 },
-    news: { name: 'Newsprint', water: '#D9D5CB', ring: ['#D1CDC3', '#C8C4B9', '#BBB7AB'], tint: ['#F4F2EC', '#EFEDE6', '#F7F5F0', '#F1EFE8'], coast: '#1B1B1B', border: 'rgba(20,20,20,.36)', river: '#BDB9AF', sea: ['#7B776C', 'rgba(217,213,203,.8)'], text: '#191919', halo: 'rgba(246,244,238,.88)', hl: ['#D02A1E', '#2A5E9E', '#2E2E2E', '#C98A1B', '#4B7F5E'], line: '#191919', pen: '#C4180E', edge: '#FFFFFF', relief: .75, paper: .2, vig: .24, dim: ['#3B352A', .15], hla: .84 },
-    clean: { name: 'Clean', water: '#D5E1E9', ring: null, tint: ['#FBFCFC', '#F7F9FA'], coast: '#A9BAC6', border: 'rgba(110,132,148,.45)', river: '#C3D4DF', sea: ['#6787A0', 'rgba(222,233,240,.85)'], text: '#33424C', halo: 'rgba(255,255,255,.92)', hl: ['#2563C9', '#D9512C', '#1E8A74', '#E0A21B', '#7A4FB0'], line: '#17232D', pen: '#D9512C', edge: '#FFFFFF', relief: .5, paper: 0, vig: 0, dim: ['#8296a5', .22], hla: .84 }
+    doc: { name: 'Documentary', haze: '#CFE0E8', water: '#6C9FC0', ring: ['#76A8C7', '#86B4CF', '#A0C6DA'], tint: ['#DCCBA0', '#D8C698', '#E1D1A9', '#DAC99D'], coast: '#2E2A20', border: 'rgba(60,45,28,.38)', river: '#6C9FC0', sea: ['#E6F1F7', 'rgba(70,118,150,0)'], text: '#2B2418', halo: 'rgba(238,226,196,.8)', hl: ['#7A2E27', '#2F5E4C', '#5E3460', '#33427E', '#94801F'], line: '#D8342A', pen: '#A3200F', edge: 'rgba(24,18,10,.8)', edgeW: [1.5, .8], isles: 1, relief: 1, paper: .26, vig: .5, dim: ['#3A2810', 0], hla: .74 },
+    field: { name: 'Field notes', haze: '#DCE3D8', water: '#8DA9A4', ring: ['#97B1AB', '#A3BAB3', '#B3C7BE'], tint: ['#EADDC1', '#E6D7B8', '#EEE3CB', '#E8DBC0'], coast: '#4C4A3C', border: 'rgba(90,72,48,.42)', river: '#7D9A95', sea: ['#48696A', 'rgba(150,178,172,.75)'], text: '#352C20', halo: 'rgba(242,231,208,.85)', hl: ['#D9902A', '#B5402A', '#2F6F66', '#33548C', '#75456F'], line: '#A92B1B', pen: '#A3200F', edge: '#FFFAEE', relief: .85, paper: .42, fold: 1, vig: .4, dim: ['#3A2810', .17], hla: .84 },
+    night: { name: 'After dark', haze: '#1D3340', water: '#0B1218', ring: ['#0D171F', '#111E27', '#152833'], tint: ['#24323C', '#273842', '#212E37', '#25353F'], coast: '#6C8A99', border: 'rgba(150,180,195,.26)', river: '#111D26', sea: ['#6F98AC', 'rgba(11,18,24,.7)'], text: '#D5E0E5', halo: 'rgba(12,20,27,.8)', hl: ['#EFA137', '#D9533B', '#3FA595', '#5B8FE0', '#B277C4'], line: '#8FDCF2', pen: '#FFF1D2', edge: '#FFE9C4', relief: .8, paper: .1, vig: .62, glow: 1, dim: ['#04080b', .4], hla: .86 },
+    news: { name: 'Newsprint', haze: '#EFECE4', water: '#D9D5CB', ring: ['#D1CDC3', '#C8C4B9', '#BBB7AB'], tint: ['#F4F2EC', '#EFEDE6', '#F7F5F0', '#F1EFE8'], coast: '#1B1B1B', border: 'rgba(20,20,20,.36)', river: '#BDB9AF', sea: ['#7B776C', 'rgba(217,213,203,.8)'], text: '#191919', halo: 'rgba(246,244,238,.88)', hl: ['#D02A1E', '#2A5E9E', '#2E2E2E', '#C98A1B', '#4B7F5E'], line: '#191919', pen: '#C4180E', edge: '#FFFFFF', relief: .75, paper: .2, vig: .24, dim: ['#3B352A', .15], hla: .84 },
+    clean: { name: 'Clean', haze: '#F1F6FA', water: '#D5E1E9', ring: null, tint: ['#FBFCFC', '#F7F9FA'], coast: '#A9BAC6', border: 'rgba(110,132,148,.45)', river: '#C3D4DF', sea: ['#6787A0', 'rgba(222,233,240,.85)'], text: '#33424C', halo: 'rgba(255,255,255,.92)', hl: ['#2563C9', '#D9512C', '#1E8A74', '#E0A21B', '#7A4FB0'], line: '#17232D', pen: '#D9512C', edge: '#FFFFFF', relief: .5, paper: 0, vig: 0, dim: ['#8296a5', .22], hla: .84 }
   };
 
   /* ---- mountain shading: a pyramid of small grey pictures, 128 = flat ground ---- */
@@ -380,7 +386,8 @@
 
   /* ---- the flat map, kept and reused in live preview while the camera barely moves ---- */
   var MW = 1.24, MH = 1.34; /* drawn a little larger than the frame: the tilt needs the extra */
-  function room(W, H, exact) { return [2 * Math.ceil(W * (exact ? 1.12 : MW) / 2), 2 * Math.ceil(H * (exact ? 1.18 : MH) / 2)]; } /* even, so the middle falls between pixels */
+  /* `low`: some shot of this clip looks along the ground, which needs a much larger map. One size for the whole clip, or it would be drawn afresh in every frame of a move */
+  function room(W, H, exact, low) { return [2 * Math.ceil(W * (low ? exact ? 1.23 : 1.36 : exact ? 1.12 : MW) / 2), 2 * Math.ceil(H * (low ? exact ? 1.76 : 1.92 : exact ? 1.18 : MH) / 2)]; } /* even, so the middle falls between pixels */
   function riverRank(deg) { return 3 + 2 * Math.log(120 / deg) / Math.LN2; }
   function drawRivers(ctx, T, deg, u, col, alpha, only) {
     var top = riverRank(deg), by = {}; seen(RIVER, T).forEach(function (o) { if (o.rank < top + 1 && (!only || only(o))) (by[o.rank] = by[o.rank] || []).push(o); });
@@ -391,8 +398,8 @@
   function islands(sea, T, u) {
     var out = { small: [], rest: [] }; sea.forEach(function (o) { var a = o.lod[0], z = a.length, d = Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]) * T.k / u; if (d > 90 || a[0] !== a[z - 2] || a[1] !== a[z - 1]) { out.rest.push(o); return; } var t = soft((d - 3) / 87); out.small.push({ p: path([o], T), ring: .2 + .8 * t, line: soft((d - 1) / 26), glint: 1 - soft((d - 3) / 9) }); }); return out;
   }
-  function base(cv, cam, K, look, W, H, exact, same) {
-    var old = cv.__b, q = room(W, H, exact), w = q[0], h = q[1], want = [look, W, H, w, REL.top, SH.id === null, NOW].join();
+  function base(cv, cam, K, look, W, H, exact, same, low) {
+    var old = cv.__b, q = room(W, H, exact, low), w = q[0], h = q[1], want = [look, W, H, w, REL.top, SH.id === null, NOW].join();
     if (old && same) return old; if (old && !exact && old.sig === want) {
       var z = old.cam.deg / cam.deg, dx = Math.abs(mx(cam.lon) - mx(old.cam.lon)) * old.k, dy = Math.abs(my(cam.lat) - my(old.cam.lat)) * old.k;
       if (z > .985 && z < 1.07 && dx < W * .045 && dy < H * .06) return old;
@@ -586,6 +593,9 @@
     };
   }
   function tiltFor(deg) { return 20 * soft((60 - deg) / 44); }
+  var LOW = 45;
+  function tiltOf(s, cam) { return s.still ? 0 : s.angle === 'low' ? LOW : tiltFor((cam || s.cam).deg); } /* how far a shot leans back, in degrees */
+  function steep(s) { return !s.still && s.angle === 'low'; }
   /* The world repeats past the date line. Moves a mark by whole turns so it sits by the camera: a flight from Tokyo to Los Angeles ends at 242 degrees east, which is also 118 west. */
   function byCamera(m, lon) {
     if (m.kind === 'hl') return m; var a = m.kind === 'line' ? (m.pts[0][0] + m.pts[m.pts.length - 1][0]) / 2 : m.kind === 'area' ? middle(m)[0] : m.lon, s = 360 * Math.round((lon - a) / 360), o; if (!s) return m; o = Object.assign({}, m);
@@ -595,7 +605,7 @@
   }
   /* resolves when everything this moment needs has been read from disk. The exporter waits for it before each frame. */
   function readyFor(cv, sc) {
-    var W = cv.width, H = cv.height, k = W / (sc.cam.deg * D), q = room(W, H, sc.exact);
+    var W = cv.width, H = cv.height, k = W / (sc.cam.deg * D), q = room(W, H, sc.exact, sc.low);
     var l = sc.clear ? [] : need(k, mx(sc.cam.lon), my(sc.cam.lat), q[0], q[1]).map(function (t) { return tile(t[3]).wait; }); (sc.marks || []).forEach(function (m) { if (m.img) l.push(picture(m.img).wait); }); return Promise.all(l);
   }
   function render(cv, sc) {
@@ -609,11 +619,11 @@
   }
   function paint(cv, sc) {
     var ctx = cv.getContext('2d'), W = cv.width, H = cv.height, u = W / 1280, K = LOOKS[sc.look] || LOOKS.field, cam = sc.cam, V = view(cv, cam), k = W / (cam.deg * D), cx = mx(cam.lon), cy = my(cam.lat), i;
-    var q = room(W, H, sc.exact), w = q[0], h = q[1], G = cv.__g || (cv.__g = document.createElement('canvas')); if (G.width !== w || G.height !== h) { G.width = w; G.height = h; }
+    var q = room(W, H, sc.exact, sc.low), w = q[0], h = q[1], G = cv.__g || (cv.__g = document.createElement('canvas')); if (G.width !== w || G.height !== h) { G.width = w; G.height = h; }
     var g = G.getContext('2d'), marks = (sc.marks || []).map(function (m) { return byCamera(m, cam.lon); }), flick = Math.floor((sc.t || 0) * 12 + 1e-6) % 3, T = pane(w, h, k, cx, cy, 60 * u, sc.exact ? 0 : .8);
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.lineJoin = g.lineCap = 'round'; g.clearRect(0, 0, w, h);
     if (!sc.clear) {
-      var B = base(cv, cam, K, sc.look, W, H, sc.exact, sc.same), z = k / B.k, X = w / 2 + (mx(B.cam.lon) - cx) * k, Y = h / 2 + (my(B.cam.lat) - cy) * k;
+      var B = base(cv, cam, K, sc.look, W, H, sc.exact, sc.same, sc.low), z = k / B.k, X = w / 2 + (mx(B.cam.lon) - cx) * k, Y = h / 2 + (my(B.cam.lat) - cy) * k;
       g.fillStyle = K.water; g.fillRect(0, 0, w, h); g.imageSmoothingQuality = 'low'; /* 'high' takes half a second here without a graphics chip */ if (z === 1 && X === w / 2 && Y === h / 2) g.drawImage(B.c, 0, 0); else g.drawImage(B.c, X - B.w * z / 2, Y - B.h * z / 2, B.w * z, B.h * z);
       var dim = 0; marks.forEach(function (m) { if (m.kind === 'hl') dim = Math.max(dim, soft((m.p - .45) / .5)); });
       if (dim) { g.globalAlpha = dim * K.dim[1]; g.fillStyle = K.dim[0]; g.fillRect(0, 0, w, h); g.globalAlpha = 1; }
@@ -663,6 +673,7 @@
     });
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, W, H);
     if (cam.tilt < .05) ctx.drawImage(G, (W - w) / 2, (H - h) / 2); else lay(ctx, G, W, H, cam.tilt, sc.clear);
+    if (cam.tilt > 20 && !sc.clear) { var hz = ctx.createLinearGradient(0, 0, 0, H * .5), much = .5 * soft((cam.tilt - 20) / 25), c3 = [1, 3, 5].map(function (n) { return parseInt(K.haze.slice(n, n + 2), 16); }).join(); [0, .3, .6, 1].forEach(function (p) { hz.addColorStop(p, 'rgba(' + c3 + ',' + (much * Math.pow(1 - p, 2)).toFixed(3) + ')'); }); ctx.fillStyle = hz; ctx.fillRect(0, 0, W, H * .5); } /* the far edge of the ground melts into haze */
     if (K.vig && !sc.clear) { var vg = ctx.createRadialGradient(W * .47, H * .45, H * .42, W / 2, H / 2, W * .64); vg.addColorStop(0, 'rgba(12,10,4,0)'); vg.addColorStop(1, 'rgba(12,10,4,' + K.vig + ')'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H); var lg = ctx.createRadialGradient(W * .3, H * .16, 0, W * .3, H * .16, W * .55); lg.addColorStop(0, 'rgba(255,248,226,' + (K.glow ? .05 : .16) + ')'); lg.addColorStop(1, 'rgba(255,248,226,0)'); ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);  } /* the darker edge lies under names and marks, so they stay easy to read near it */
     /* upright names and marks */
     ctx.textBaseline = 'middle'; ctx.lineJoin = ctx.lineCap = 'round';
@@ -734,24 +745,31 @@
   }
   /* ---- time: turn shots into a frame ---- */
   var GAP = .3, FADE = .5, MOVE = 3.2; /* the longest a camera move takes, except a long pan, which glides for as long as the shot allows */
-  function motion(a, b) { if (!a) return ''; if (b.marks.some(function (m) { return m.kind === 'line' && m.follow; })) return 'Follows route'; var z = b.cam.deg / a.cam.deg, d = Math.hypot(mx(b.cam.lon) - mx(a.cam.lon), my(b.cam.lat) - my(a.cam.lat)) / D / Math.max(a.cam.deg, b.cam.deg); return z < .72 ? 'Zooms in' : z > 1.4 ? 'Zooms out' : d > .02 ? 'Pans' : 'Stays'; }
+  function motion(a, b) { if (!a) return ''; if (b.cut) return 'Cuts'; if (b.marks.some(function (m) { return m.kind === 'line' && m.follow; })) return 'Follows route'; var z = b.cam.deg / a.cam.deg, d = Math.hypot(mx(b.cam.lon) - mx(a.cam.lon), my(b.cam.lat) - my(a.cam.lat)) / D / Math.max(a.cam.deg, b.cam.deg); return z < .72 ? 'Zooms in' : z > 1.4 ? 'Zooms out' : d > .02 ? 'Pans' : 'Stays'; }
+  /* What a shot starts from: where the camera had got to in the one before. A cut starts from its own view, or at the start of the route it follows */
+  function origin(shots, i, o, before) {
+    var s = shots[i], prev = shots[i - 1], m; if (!prev) return; if (!s.cut) { o.from = drift(prev.cam, before.secs - before.travel, prev.still, before.pace); o.lean = tiltOf(prev); }
+    else if (o.follow) { m = followed(s); o.from = m.views && m.views[0] || { lon: m.pts[0][0], lat: m.pts[0][1], deg: s.cam.deg }; o.lean = tiltOf(s, o.from); }
+    o.stay = !s.cut && !o.follow && !s.still === !prev.still && !steep(s) === !steep(prev) && Math.abs(s.cam.deg / o.from.deg - 1) < .002 && Math.hypot(mx(s.cam.lon) - mx(o.from.lon), my(s.cam.lat) - my(o.from.lat)) / D < .002 * s.cam.deg; if (o.stay) o.pace = Math.exp(-(before.secs - before.travel) / 4.2) * (before.pace || 1); /* the same view: the camera just goes on drifting, as fast as it was */
+  }
   function plan(shots) {
-    var T = 0; return shots.map(function (s, i) {
-      var need = 0, prev = i ? shots[i - 1] : null, how = motion(prev, s), follow = how === 'Follows route'; s.marks.forEach(function (m) { if (m.when !== 'moving') need += dur(m) + .12; });
-      var tr = i === 0 ? 0 : follow ? s.secs * .82 : Math.min(MOVE, s.secs * .46); if (how === 'Pans' && s.secs > 7) tr = Math.max(tr, Math.min(s.secs * .86, s.secs - need - .65, MOVE + (s.secs - 7) * 3));
-      var t = i === 0 ? .25 : tr - GAP, o = { t0: T, secs: s.secs, travel: tr, follow: follow, m: [] };
+    var T = 0, all = []; shots.forEach(function (s, i) {
+      var need = 0, prev = i ? shots[i - 1] : null, how = motion(prev, s), follow = !!(prev && followed(s)); s.marks.forEach(function (m) { if (m.when !== 'moving') need += dur(m) + .12; });
+      var o = { t0: T, secs: s.secs, follow: follow, m: [], cut: !!(i && s.cut) }; origin(shots, i, o, all[i - 1]); var first = i === 0 || o.stay || (o.cut && !follow); /* no move to wait for */
+      var tr = first ? 0 : follow ? s.secs * .82 : Math.min(MOVE, s.secs * .46); if (!first && how === 'Pans' && s.secs > 7) tr = Math.max(tr, Math.min(s.secs * .86, s.secs - need - .65, MOVE + (s.secs - 7) * 3));
+      var t = first ? .25 : tr - GAP; o.travel = tr;
       /* Things appear one after another. One with a time of its own (`at`, in seconds from the start of the shot) appears exactly then, and what comes after it in the list follows on from it. If the shot is too short, whatever has no time of its own hurries. */
       var q = 1, met = [], late = false; function hurry(b) { var n = 0; for (; b < s.marks.length && !timed(s.marks[b]); b++) if (s.marks[b].when !== 'moving') n += dur(s.marks[b]) + .12; q = Math.min(1, Math.max(.3, s.secs - t - .35) / (n || 1)); } hurry(0);
       s.marks.forEach(function (m, b) {
-        if (timed(m)) { var on = Math.max(0, Math.min(m.at, s.secs - .3)); o.m.push([on, dur(m)]); t = Math.max(i === 0 ? .25 : tr - GAP, on + dur(m) + .12); late = true; hurry(b + 1); return; }
+        if (timed(m)) { var on = Math.max(0, Math.min(m.at, s.secs - .3)); o.m.push([on, dur(m)]); t = Math.max(first ? .25 : tr - GAP, on + dur(m) + .12); late = true; hurry(b + 1); return; }
         if (m.when !== 'moving') { o.m.push([late ? Math.min(t, s.secs - .45) : t, dur(m) * q]); t += (dur(m) + .12) * q; return; }
-        var st = i === 0 ? .2 : .1, span = Math.max(.4, (i === 0 ? s.secs * .8 : tr) - st); if (m.kind === 'line') { o.m.push([st, span]); return; } if (m.kind === 'hl' || m.kind === 'area') { o.m.push([st, Math.min(span, 2 * dur(m))]); return; }
-        if (i) for (var j = 0; j <= 80; j++) { var a = travel(prev, s, o, tr * j / 80), k = 1 / (a.deg * D), x = (mx(m.lon) - mx(a.lon)) * k, y = (my(m.lat) - my(a.lat)) * k; if (Math.abs(x) < .4 && Math.abs(y) < .2) { st = tr * j / 80; break; } if (j === 80) st = tr * .6; } /* appears as the camera reaches it */
+        var st = first ? .2 : .1, span = Math.max(.4, (first ? s.secs * .8 : tr) - st); if (m.kind === 'line') { o.m.push([st, span]); return; } if (m.kind === 'hl' || m.kind === 'area') { o.m.push([st, Math.min(span, 2 * dur(m))]); return; }
+        if (!first) for (var j = 0; j <= 80; j++) { var a = travel(s, o, tr * j / 80), k = 1 / (a.deg * D), x = (mx(m.lon) - mx(a.lon)) * k, y = (my(m.lat) - my(a.lat)) * k; if (Math.abs(x) < .4 && Math.abs(y) < .2) { st = tr * j / 80; break; } if (j === 80) st = tr * .6; } /* appears as the camera reaches it */
         var w = [st, dur(m)]; o.m.push(w); met.push(w);
       });
       met.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (w, j) { if (j && w[0] < met[j - 1][0] + .35) w[0] = met[j - 1][0] + .35; });
-      T += s.secs; return o;
-    });
+      T += s.secs; all.push(o);
+    }); return all;
   }
   /* ---- things that act: how a marker arrives (`how`), and what it does later (`then`) ---- */
   var HOW = { fly: 1.2, from: .7 }, LASTS = { move: 1.2, color: .6, pulse: 1.6, away: FADE }, NONE = [];
@@ -775,7 +793,7 @@
     if (put) { q.color = blend(c, '#FFFFFF', flash * .72); q.tone = tone; } if (m.kind === 'area') return on && !(m.how === 'sweep' && q.p >= 1); /* a sweep leaves nothing behind */ if (m.kind !== 'icon' || !HOW[m.how]) return on;
     if (q.p >= 1) { q.whole = 1; return on; } var e = Math.pow(1 - q.p, 3), z = shots[a];
     if (m.how === 'fly') { /* from the edge of the frame that is nearest when the camera has come to rest */
-      var v = view({ width: 1280, height: 720 }, { lon: z.cam.lon, lat: z.cam.lat, deg: z.cam.deg, tilt: z.still ? 0 : tiltFor(z.cam.deg) }).proj(mx(nearest(m.lon, z.cam.lon)), my(m.lat)), d = [v[0], 1280 - v[0], v[1], 720 - v[1]], n = d.indexOf(Math.min.apply(null, d)), far = Math.max(0, d[n]) + 64 * (m.size || 1); q.whole = 1; q.shift = [[-far, 0], [far, 0], [0, -far], [0, far]][n].map(function (x) { return x * e; });
+      var v = view({ width: 1280, height: 720 }, { lon: z.cam.lon, lat: z.cam.lat, deg: z.cam.deg, tilt: tiltOf(z) }).proj(mx(nearest(m.lon, z.cam.lon)), my(m.lat)), d = [v[0], 1280 - v[0], v[1], 720 - v[1]], n = d.indexOf(Math.min.apply(null, d)), far = Math.max(0, d[n]) + 64 * (m.size || 1); q.whole = 1; q.shift = [[-far, 0], [far, 0], [0, -far], [0, far]][n].map(function (x) { return x * e; });
     } else { var o = whose(shots, m.src); if (o && o.m.lon !== undefined && o.a <= a) { var h = placeAt(o.m, steps(shots, P, o.m, o.a), t); q.whole = 1; q.size = (m.size || 1) * (1 - .4 * e); q.lon = lerp(q.lon, nearest(h[0], q.lon), e); q.lat = ilat(lerp(my(q.lat), my(h[1]), e)); } }
     return on;
   }
@@ -787,21 +805,21 @@
   function dur(m) { if (m.link) return 1; if (m.kind === 'area') return SPAN[m.how] || .5; if (m.kind === 'icon' && HOW[m.how]) return HOW[m.how]; return m.kind === 'hl' ? 1.25 + .3 * (m.keys.length - 1) : m.kind === 'line' ? 2.6 : m.kind === 'icon' ? .6 : .75; }
   function total(shots) { return shots.reduce(function (a, s) { return a + s.secs; }, 0); }
   function mixCam(a, b, t) { var y0 = my(a.lat), y1 = my(b.lat), r = b.deg / a.deg, g = Math.abs(r - 1) < .02 ? t : (1 - Math.pow(r, t)) / (1 - r); return { lon: lerp(a.lon, b.lon, g), lat: ilat(lerp(y0, y1, g)), deg: a.deg * Math.pow(r, t) }; }
-  function drift(cam, dt, still) { return still ? cam : { lon: cam.lon, lat: cam.lat, deg: cam.deg * (1 - .045 * (1 - Math.exp(-dt / 4.2))) }; }
+  function drift(cam, dt, still, pace) { if (pace) dt = Math.max(0, dt - (1 - pace) * (1 - Math.exp(-dt))); /* pace: how fast it was already drifting, next to a fresh start */ return still ? cam : { lon: cam.lon, lat: cam.lat, deg: cam.deg * (1 - .045 * (1 - Math.exp(-dt / 4.2))) }; }
   function glide(p) { var r = .16; p = clamp(p); return (p < r ? p * p / 2 / r : p > 1 - r ? 1 - r - (1 - p) * (1 - p) / 2 / r : p - r / 2) / (1 - r); } /* steady speed with soft ends */
-  function travel(prev, s, o, lt) {
-    var from = drift(prev.cam, prev.secs, prev.still), p = lt / o.travel;
+  function travel(s, o, lt) {
+    var from = o.from, p = lt / o.travel;
     if (!o.follow) return mixCam(from, s.cam, lerp(push(p), glide(p), clamp((o.travel - MOVE) / 2)));
-    return ride(prev, s, o).cam(p);
+    return ride(s, o).cam(p);
   }
   function followed(s) { return s.marks.filter(function (m) { return m.kind === 'line' && m.follow; })[0]; }
   function partway(C, m, i) { return i <= 0 ? 0 : i >= m.pts.length - 1 ? 1 : C.L[i * FINE] / C.len; } /* how much of the route lies before its stop i */
   /* The camera follows a route, and the maker may have set the view at some of its stops (`views`, one place for each point). Then it goes from view to view, and the front of the route arrives at each stop together with it.
      Without any that is a single leg. The view at the last stop is the view of the shot itself.
      Answers cam(p), run(p) = how much of the route is drawn, tilt(p), and at(i) = when it is at stop i. p goes from 0 to 1 over the whole move */
-  function ride(prev, s, o) {
-    if (o.ride) return o.ride; var m = followed(s), C = curve(m), z = m.pts.length - 1, a = { cam: drift(prev.cam, prev.secs, prev.still), f: 0, tilt: prev.still ? 0 : tiltFor(prev.cam.deg) }, legs = [], sum = 0;
-    function to(cam, f, i) { var b = { cam: cam, f: f, tilt: s.still ? 0 : tiltFor(cam.deg) }, big = Math.max(a.cam.deg, cam.deg), w = .35 + .8 * (f - a.f) + .5 * Math.min(2.5, Math.abs(Math.log(cam.deg / a.cam.deg)) / 1.4 + Math.hypot(mx(cam.lon) - mx(a.cam.lon), my(cam.lat) - my(a.cam.lat)) / D / big * 1.5); legs.push({ a: a, b: b, i: i, w: w }); sum += w; a = b; }
+  function ride(s, o) {
+    if (o.ride) return o.ride; var m = followed(s), C = curve(m), z = m.pts.length - 1, a = { cam: o.from, f: 0, tilt: o.lean }, legs = [], sum = 0;
+    function to(cam, f, i) { var b = { cam: cam, f: f, tilt: tiltOf(s, cam) }, big = Math.max(a.cam.deg, cam.deg), w = .35 + .8 * (f - a.f) + .5 * Math.min(2.5, Math.abs(Math.log(cam.deg / a.cam.deg)) / 1.4 + Math.hypot(mx(cam.lon) - mx(a.cam.lon), my(cam.lat) - my(a.cam.lat)) / D / big * 1.5); legs.push({ a: a, b: b, i: i, w: w }); sum += w; a = b; }
     (m.views || []).forEach(function (v, i) { if (v && i < z) to(v, partway(C, m, i), i); }); to(s.cam, 1, z);
     var t = 0; legs.forEach(function (g) { g.from = t; t += g.w / sum; g.to = t; g.cam = chase(g.a.cam, g.b.cam, C, o.travel * g.w / sum, g.a.f, g.b.f); }); legs[legs.length - 1].to = 1;
     function on(p) { p = clamp(p); var j = 0; while (j < legs.length - 1 && p >= legs[j].to) j++; var g = legs[j]; return { g: g, u: clamp((p - g.from) / (g.to - g.from)) }; }
@@ -810,7 +828,7 @@
       at: function (i) { for (var j = 0; j < legs.length; j++) if (legs[j].i === i) return legs[j].to; var f = partway(C, m, i), x = 0, y = 1; if (!f) return 0; for (j = 0; j < 30; j++) { var h = (x + y) / 2; if (run(h) < f) x = h; else y = h; } return y; } };
   }
   function passes(shots, n) { /* for each point of the route that shot n follows: [seconds from the start of the shot, the view then]. `calm`: how long the shot should be for all its views, in seconds */
-    var s = shots[n], prev = shots[n - 1], m = prev && followed(s); if (!m) return null; var o = plan(shots)[n], r = ride(prev, s, o), w = o.m[s.marks.indexOf(m)], list = m.pts.map(function (_, i) { var p = r.at(i); if (r.legs === 1 && p > 0 && p < 1) p = (w[0] + p * w[1]) / o.travel; /* without views the line starts a moment after the camera */ return [p * o.travel, p >= 1 ? s.cam : r.cam(p)]; }); list.calm = r.calm; return list;
+    var s = shots[n], prev = shots[n - 1], m = prev && followed(s); if (!m) return null; var o = plan(shots)[n], r = ride(s, o), w = o.m[s.marks.indexOf(m)], list = m.pts.map(function (_, i) { var p = r.at(i); if (r.legs === 1 && p > 0 && p < 1) p = (w[0] + p * w[1]) / o.travel; /* without views the line starts a moment after the camera */ return [p * o.travel, p >= 1 ? s.cam : r.cam(p)]; }); list.calm = r.calm; return list;
   }
   /* One leg of it: a single move from one view to the next, and it leans towards the front of the route only as far as it must to keep that in sight.
      It used to go to the start of the route first, wait, and then rush to the last view: three moves in one, which looked out of control in a short shot. */
@@ -828,14 +846,14 @@
   }
   function frame(shots, t, look, opt) {
     var borders = opt && opt.borders; use(borders); var P = plan(shots), i = 0, tt = Math.max(0, t); while (i < shots.length - 1 && tt >= P[i].t0 + P[i].secs) i++;
-    var s = shots[i], o = P[i], lt = tt - o.t0, cam, prev = i ? shots[i - 1] : null, tb = s.still ? 0 : tiltFor(s.cam.deg), tl = tb;
-    if (prev && lt < o.travel) { cam = travel(prev, s, o, lt); tl = o.follow ? ride(prev, s, o).tilt(lt / o.travel) : lerp(prev.still ? 0 : tiltFor(prev.cam.deg), tb, soft(lt / o.travel)); } else cam = drift(s.cam, lt - o.travel, s.still);
+    var s = shots[i], o = P[i], lt = tt - o.t0, cam, prev = i ? shots[i - 1] : null, tb = tiltOf(s), tl = tb;
+    if (prev && lt < o.travel) { cam = travel(s, o, lt); tl = o.follow ? ride(s, o).tilt(lt / o.travel) : lerp(o.lean, tb, soft(lt / o.travel)); } else cam = drift(s.cam, lt - o.travel, s.still, o.pace);
     cam = { lon: cam.lon, lat: cam.lat, deg: opt && opt.small ? Math.min(150, cam.deg * 1.55) : cam.deg, tilt: tl };
-    var acts = false, marks = []; shots.forEach(function (z, a) { if (a > i + 1) return; z.marks.forEach(function (m, b) { var fade, less = 1; if (typeof m.until === 'number' && i >= m.until && m.kind === 'area' && m.how === 'grow') { less = 1 - (tt - P[Math.min(m.until, P.length - 1)].t0) / SHRINK; if (less <= 0) return; } else if (typeof m.until === 'number' && i >= m.until) { fade = i > m.until ? 0 : 1 - soft((tt - P[i].t0) / FADE); if (fade <= 0) return; } var w = P[a].m[b], pr = Math.min(less, clamp((tt - P[a].t0 - w[0]) / w[1])); var pre; if (m.kind === 'line') { pr = soft(pr); if (P[a].follow && m.follow && ride(shots[a - 1], z, P[a]).legs > 1) pr = P[a].ride.run((tt - P[a].t0) / P[a].travel); pre = clamp((tt - P[a].t0 - w[0] + (timed(m) ? 0 : 1.1)) / .2); if (!pr && pre && !m.link && (m.stops || m.names)) pr = 1e-6; } if (pr > 0) { var q = Object.assign({}, m, { p: pr, pre: pre, home: z.cam, shot: a, fade: fade }); if (m.then || m.how) { if (!act(q, shots, P, m, a, tt, look)) return; } if (m.then || m.how || m.link) acts = true; marks.push(q); } }); }); if (acts) marks = settled(marks, shots);
-    var mine = quiet(shots, i), names = mine.map(function (n) { return [n, i === 0 ? 1 : soft((lt - o.travel * .7) / (o.travel * .4 || 1)), s.cam, i]; });
-    if (prev && lt < o.travel) quiet(shots, i - 1).forEach(function (n) { var a = placeName(shots, i - 1, n, 1), b = mine.includes(n) && placeName(shots, i, n, 1); if (a && b && a.lon === b.lon && a.lat === b.lat) names = names.map(function (q) { return q[0] === n ? [n, 1, s.cam, i] : q; }); else names.push([n, 1 - soft(lt / (o.travel * .3)), prev.cam, i - 1]); });
-    return { look: look, borders: borders, cam: cam, marks: marks, names: names, t: t, shot: i, local: clamp(lt / o.secs), clear: opt && opt.clear, small: opt && opt.small, exact: opt && opt.exact, at: function (key, a, faint) { return placeName(shots, a, key, faint); },
-      where: function (key, from) { /* [shot, how clearly] for each place a lit country's name is at now */ if (from >= i) return [[from, 1]]; var now = stands(shots, key, from, i), was = stands(shots, key, from, i - 1); return was === now ? [[now, 1]] : [[was, 1 - soft(lt / (o.travel * .3 || 1))], [now, soft((lt - o.travel * .7) / (o.travel * .4 || 1))]]; } };
+    var acts = false, marks = []; shots.forEach(function (z, a) { if (a > i + 1) return; z.marks.forEach(function (m, b) { var fade, less = 1; if (typeof m.until === 'number' && i >= m.until && m.kind === 'area' && m.how === 'grow') { var gone = P[Math.min(m.until, P.length - 1)]; less = 1 - (tt - gone.t0) / SHRINK; if (less <= 0 || gone.cut) return; } else if (typeof m.until === 'number' && i >= m.until) { fade = i > m.until || o.cut ? 0 : 1 - soft((tt - P[i].t0) / FADE); if (fade <= 0) return; } var w = P[a].m[b], pr = Math.min(less, clamp((tt - P[a].t0 - w[0]) / w[1])); var pre; if (m.kind === 'line') { pr = soft(pr); if (P[a].follow && m.follow && ride(z, P[a]).legs > 1) pr = P[a].ride.run((tt - P[a].t0) / P[a].travel); pre = clamp((tt - P[a].t0 - w[0] + (timed(m) ? 0 : 1.1)) / .2); if (!pr && pre && !m.link && (m.stops || m.names)) pr = 1e-6; } if (pr > 0) { var q = Object.assign({}, m, { p: pr, pre: pre, home: z.cam, shot: a, fade: fade }); if (m.then || m.how) { if (!act(q, shots, P, m, a, tt, look)) return; } if (m.then || m.how || m.link) acts = true; marks.push(q); } }); }); if (acts) marks = settled(marks, shots);
+    var mine = quiet(shots, i), names = mine.map(function (n) { return [n, i === 0 || o.cut || (o.stay && quiet(shots, i - 1).includes(n)) ? 1 : soft((lt - o.travel * .7) / (o.travel * .4 || 1)), s.cam, i]; });
+    if (prev && lt < o.travel && !o.cut) quiet(shots, i - 1).forEach(function (n) { var a = placeName(shots, i - 1, n, 1), b = mine.includes(n) && placeName(shots, i, n, 1); if (a && b && a.lon === b.lon && a.lat === b.lat) names = names.map(function (q) { return q[0] === n ? [n, 1, s.cam, i] : q; }); else names.push([n, 1 - soft(lt / (o.travel * .3)), prev.cam, i - 1]); });
+    return { look: look, borders: borders, cam: cam, marks: marks, names: names, t: t, shot: i, local: clamp(lt / o.secs), clear: opt && opt.clear, small: opt && opt.small, exact: opt && opt.exact, low: shots.some(steep), at: function (key, a, faint) { return placeName(shots, a, key, faint); },
+      where: function (key, from) { /* [shot, how clearly] for each place a lit country's name is at now */ if (from >= i) return [[from, 1]]; if (o.cut) return [[stands(shots, key, from, i), 1]]; var now = stands(shots, key, from, i), was = stands(shots, key, from, i - 1); return was === now ? [[now, 1]] : [[was, 1 - soft(lt / (o.travel * .3 || 1))], [now, soft((lt - o.travel * .7) / (o.travel * .4 || 1))]]; } };
   }
   function hit(cv, cam, x, y, states) { /* what is under this point? With `states`, also which state or province */
     if (!ready) return null; var ll = view(cv, cam).back(x, y), X = mx(ll[0]), Y = my(ll[1]), found = null; X -= 2 * Math.PI * Math.round(X / 2 / Math.PI);
@@ -851,7 +869,7 @@
   function trace(cv, cam, m) { var V = view(cv, cam); return curve(byCamera(m, cam.lon)).p.map(function (q) { return V.proj(q[0], q[1]); }); }
   /* load the letters a clip uses, before the first frame */
   function fonts(shots) { var t = 'EGYPT Suez ' + Object.keys(EN).map(function (k) { return EN[k]; }).join('') + JSON.stringify(shots || '', function (k, v) { return k === 'img' ? undefined : v; }); NATURE.forEach(function (r) { t += r[0]; }); return document.fonts ? Promise.all(['600', '700'].map(function (w) { return document.fonts.load(w + ' 20px Montserrat', t + t.toUpperCase()); })).then(function () { STOPS = {}; SHOTS = new WeakMap(); }) : Promise.resolve(); }
-  window.MapCore = { steps: function (shots, m) { var o = whose(shots, m.id); return o ? steps(shots, plan(shots), o.m, o.a) : []; }, lasts: LASTS, placeAt: function (shots, m, t) { var o = whose(shots, m.id); return o ? placeAt(o.m, steps(shots, plan(shots), o.m, o.a), t) : [m.lon, m.lat]; }, load: load, loadStates: loadStates, ready: readyFor, icons: ICONS, motion: motion, wide: wide, widest: widest, fitPts: fitPts, trace: trace, render: render, frame: frame, plan: plan, passes: passes, total: total, hit: hit, outline: outline, fit: fit, fitBox: fitBox, center: center, use: use, disputes: disputes, reach: reach, quiet: quiet, looks: LOOKS, names: EN, places: PLACE, tiltFor: tiltFor, fonts: fonts, chip: function () { return GL && GL.g; },
+  window.MapCore = { steps: function (shots, m) { var o = whose(shots, m.id); return o ? steps(shots, plan(shots), o.m, o.a) : []; }, lasts: LASTS, placeAt: function (shots, m, t) { var o = whose(shots, m.id); return o ? placeAt(o.m, steps(shots, plan(shots), o.m, o.a), t) : [m.lon, m.lat]; }, load: load, loadStates: loadStates, ready: readyFor, icons: ICONS, motion: motion, wide: wide, widest: widest, fitPts: fitPts, trace: trace, render: render, frame: frame, plan: plan, passes: passes, total: total, hit: hit, outline: outline, fit: fit, fitBox: fitBox, center: center, use: use, disputes: disputes, reach: reach, quiet: quiet, looks: LOOKS, names: EN, places: PLACE, tiltOf: tiltOf, low: function (shots) { return shots.some(steep); }, ends: function (shots, i) { var o = plan(shots)[i], s = shots[i]; return drift(s.cam, o.secs - o.travel, s.still, o.pace); }, fonts: fonts, chip: function () { return GL && GL.g; },
     project: function (cv, cam, lo, la) { return view(cv, cam).proj(mx(lo), my(la)); }, back: function (cv, cam, x, y) { return view(cv, cam).back(x, y); },
     kit: { soft: soft, push: push, lerp: lerp, clamp: clamp, rnd: rnd, pen: pen, loop: loop, paperGrain: paperGrain, inkOn: inkOn }, /* shared with quotes/engine/page.js, so that both apps have the same paper and the same pen */
     get nature() { return NATURE; }, whenReady: function (f) { waiting.push(f); return function () { waiting = waiting.filter(function (g) { return g !== f; }); }; } };

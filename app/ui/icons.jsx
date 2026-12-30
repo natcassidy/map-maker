@@ -11,7 +11,7 @@ export const ZOOM = 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM18 18l6 6M12 9v6M9 12h
 export const LABELS = [['label', 'Words', 'M8 19a3 3 0 1 0-.01 0M14 9h15M14 15h9'], ['circle', 'Circle', 'M20 5C10 2 5 9 7 16s16 8 20 0S24 3 13 6'], ['arrow', 'Arrow', 'M30 5C22 2 12 6 8 19M4 12l4 8 8-4']];
 export const MOVES = {
   Pans: 'M3 11h30M26 4l8 7-8 7', 'Zooms in': 'M3 3l9 6M12 3.500V9H6.500M35 3l-9 6M26 3.500V9h5.500M3 19l9-6M6.500 13H12v5.500M35 19l-9-6M31.500 13H26v5.500',
-  'Zooms out': 'M12 9L3 3M3 8V3h5.500M26 9l9-6M29.500 3H35v5M12 13l-9 6M8.500 19H3v-5M26 13l9 6M35 14v5h-5.500', 'Follows route': 'M3 17C10 2 18 22 25 9M22 5.500l4.500 2L25 12M31 5a2 2 0 1 0 0-.1', Stays: 'M9 11h20',
+  'Zooms out': 'M12 9L3 3M3 8V3h5.500M26 9l9-6M29.500 3H35v5M12 13l-9 6M8.500 19H3v-5M26 13l9 6M35 14v5h-5.500', 'Follows route': 'M3 17C10 2 18 22 25 9M22 5.500l4.500 2L25 12M31 5a2 2 0 1 0 0-.1', Stays: 'M9 11h20', Cuts: 'M14 2v18M24 2v18M3 11h7M28 11h7',
 };
 export const Line = ({ d, size = 28, w, h, box, width = 2.2, fill = 'none', stroke = 'currentColor' }) => <svg width={w || size} height={h || size} viewBox={box || '0 0 28 28'} aria-hidden="true"><path d={d} fill={fill} stroke={stroke} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" /></svg>;
 export const Cross = () => <Line d="M1 1l7 7M8 1 1 8" w={10} h={10} box="0 0 9 9" width={1.6} />;
