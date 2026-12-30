@@ -100,6 +100,7 @@ From the first time they used the app, on 28 December 2026, in their own words:
 | They did not understand the map page at all | They got a short video that shows how it works. **Nothing in the app explains it yet** |
 | "Why does the zoom on the route look so weird? It's out of control" | The camera that follows a route now makes one smooth move, about half as fast |
 | "It would be better to have more granular zoom controls for each step" | "Zoom at each stop": pick a stop of the route, zoom, "Keep this view". The shot gets longer if it needs to, unless its length was typed |
+| "How do I run it now" (30 December 2026, after the installer stopped with "NAME?: unbound variable") | A mistake in `Install on this Mac.command`, mended |
 
 ### Would a video editor use it? (28 December 2026)
 

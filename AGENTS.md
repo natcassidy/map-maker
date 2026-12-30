@@ -19,7 +19,7 @@ The owner said on 28 and 29 December 2026: they run these apps only on their own
 
 ## Where things stand
 
-**The quotes app is built, with photo cutouts (29 December 2026), and the owner has not tried either yet.** It has only been run on Linux, never on a Mac, and no video from it has been put into Resolve. `Install on this Mac.command` has only been run with stand-ins for what a Mac has. When the owner reports something, write it in `PLAN.md` and fix it first.
+**The quotes app is built, with photo cutouts (29 December 2026), and the owner has not tried either yet.** It has only been run on Linux, never on a Mac, and no video from it has been put into Resolve. The owner ran `Install on this Mac.command` for the first time on 30 December 2026. It stopped at "Making Meridian": the Bash on a Mac is old (3.2), and reads a special character right after a name, as in `$NAME…`, as part of the name. Write `${NAME}…`. Mended, and run to the end with stand-ins for what a Mac has; whether it now finishes on the Mac is not known yet. When the owner reports something, write it in `PLAN.md` and fix it first.
 
 About Meridian:
 

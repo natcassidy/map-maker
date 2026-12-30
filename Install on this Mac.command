@@ -47,7 +47,7 @@ npx --no-install install-electron || stop "the largest part could not be downloa
 
 for NAME in Meridian Excerpt; do
   if [ "$NAME" = Excerpt ]; then JOB="package:quotes" FROM="$HERE/quotes/release"; else JOB="package" FROM="$HERE/app/release"; fi
-  say "Making $NAME…"
+  say "Making ${NAME}…"
   npm run --silent "$JOB" -- install || stop "$NAME could not be made."
   NEW="$FROM/$NAME-darwin-arm64/$NAME.app"; [ -d "$NEW" ] || stop "$NAME could not be found after it was made."
   if pgrep -xq "$NAME"; then
