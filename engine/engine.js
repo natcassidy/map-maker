@@ -175,7 +175,8 @@
       if (m.kind === 'hl') return; m = byCamera(m, cam.lon);
       if (m.kind === 'line') { var C = curve(m), n = Math.min(4000, Math.ceil(C.len * k / 6)); for (var i = 0; i <= n; i++) { var q = along(C, i / n), z = px(q.x, q.y); fill(z[0] - 5, z[1] - 5, z[0] + 5, z[1] + 5); } stopsOf(m, ruler).forEach(function (s, i, all) { var z = px(mx(s.lon), my(s.lat)), r = m.rider && i === all.length - 1 ? 24 : 11, w = ruler(s.name, 20), x = z[0] + s.dx - w * s.from; fill(z[0] - r, z[1] - r, z[0] + r, z[1] + r); if (s.name) fill(x, z[1] + s.dy - 11, x + w, z[1] + s.dy + 11); }); return; }
       var p = px(mx(m.lon), my(m.lat)), b = m.size || 1, t = m.text || ''; function words(x, y, size) { if (t) fill(p[0] + x, p[1] + y - size * .55, p[0] + x + ruler(t, size), p[1] + y + size * .55); }
-      if (m.kind === 'icon') { if (m.icon === 'pin' && !m.img) { fill(p[0] - 15 * b, p[1] - 46 * b, p[0] + 15 * b, p[1] + 4); words(19 * b, -25 * b, 24); } else { fill(p[0] - 24 * b, p[1] - 24 * b, p[0] + 24 * b, p[1] + 24 * b); words(32 * b, 0, 24); } }
+      if (m.kind === 'icon' && m.shape === 'octagon') { var h = ruler(t.toUpperCase(), 17) * .5 + 14; fill(p[0] - 26 * b, p[1] - 26 * b, p[0] + 26 * b, p[1] + 26 * b); if (t) fill(p[0] - h, p[1] + 20 * b, p[0] + h, p[1] + 22 * b + 28); }
+      else if (m.kind === 'icon') { if (m.icon === 'pin' && !m.img) { fill(p[0] - 15 * b, p[1] - 46 * b, p[0] + 15 * b, p[1] + 4); words(19 * b, -25 * b, 24); } else { fill(p[0] - 24 * b, p[1] - 24 * b, p[0] + 24 * b, p[1] + 24 * b); words(32 * b, 0, 24); } }
       else if (m.style === 'circle') { var rx = m.rx || 46, ry = m.ry || 38; fill(p[0] - rx - 6, p[1] - ry - 6, p[0] + rx + 6, p[1] + ry + 6); words(rx + 18, -ry * .55, 30); }
       else if (m.style === 'arrow') { fill(p[0] - 6, p[1] - 92, p[0] + 124, p[1]); words(134, -84, 30); }
       else { fill(p[0] - 12, p[1] - 12, p[0] + 12, p[1] + 12); words(20, -2, 30); }
@@ -220,10 +221,18 @@
   }
   /* All names of highlighted countries in a shot are placed at once, always in the same order, so that every frame agrees on where they are. */
   function plot(shots, i) {
-    var cam = shots[i].cam, all = [].concat.apply([], shots.map(function (z, a) { return z.marks.filter(function (m) { return typeof m.until !== 'number' || i < m.until; }).map(function (m) { return Object.assign({}, m, { home: z.cam, shot: a }); }); })), marks = all.filter(function (m) { return m.shot <= i; });
+    var cam = shots[i].cam, P = shots.some(function (z) { return z.marks.some(function (m) { return m.then || m.link; }); }) && plan(shots);
+    function list(on) { return [].concat.apply([], shots.map(function (z, a) { return on || a <= i ? [].concat.apply([], z.marks.map(function (m) { return typeof m.until === 'number' && i >= m.until ? [] : (P ? everywhere(shots, P, m, a, i, on) : [m]).map(function (q) { return Object.assign({}, q, { home: z.cam, shot: a }); }); })) : []; })); }
+    var all = list(true), marks = list(false);
     /* A highlighted country keeps its name in the shots after this one, so it also makes room for what comes later. The quiet names belong to one shot. */
     var M = { cam: cam, k: 1280 / (cam.deg * D), now: taken(marks, cam), full: taken(all, cam), at: {}, beside: [], lit: {}, said: {} }, keys = []; marks.forEach(function (m) { if (m.text) M.said[m.text.toLowerCase()] = 1; }); marks.forEach(function (m) { if (m.kind === 'hl') m.keys.forEach(function (q) { if (m.noname) M.lit[q] = 1; /* nor as a faint name, before it lights up */ else if (PLACE[q] && keys.indexOf(q) < 0) keys.push(q); }); });
     keys.forEach(function (q) { M.lit[q] = 1; M.at[q] = nameIn(M, q, 0); }); keys.forEach(function (q) { if (!M.at[q]) M.at[q] = beside(M, q, keys); }); return M;
+  }
+  /* Every place where a thing is during shot i, and with `on` in the shots after it too. Names keep clear of all of them, or they would jump when it moves */
+  function everywhere(shots, P, m, a, i, on) {
+    var L = steps(shots, P, m, a), at; if (L.some(function (s) { return s.do === 'away' && s.in < i; })) return [];
+    if (m.link) { var o = whose(shots, m.link); return o ? everywhere(shots, P, o.m, o.a, i, on).map(function (q) { return Object.assign({}, m, { pts: [[nearest(q.lon, m.pts[1][0]), q.lat]].concat(m.pts.slice(1)) }); }) : [m]; }
+    if (m.kind === 'hl' || m.kind === 'line' || !L.length) return [m]; at = [[m.lon, m.lat]]; L.forEach(function (s) { if (s.do !== 'move') return; if (s.in < i) at = [[s.lon, s.lat]]; else if (on || s.in === i) at.push([s.lon, s.lat]); }); return at.map(function (q) { return Object.assign({}, m, { lon: q[0], lat: q[1] }); });
   }
   function halves(t) { /* where to break a long name: 'BOSNIA AND' 'HERZEGOVINA' */
     var best = null, i = -1; while ((i = t.indexOf(' ', i + 1)) > 0) { var d = Math.abs(t.length - 1 - 2 * i); if (!best || d < best.d) best = { d: d, i: i }; } return best && [t.slice(0, best.i), t.slice(best.i + 1)];
@@ -455,19 +464,21 @@
     ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.scale(size / 24, size / 24); ctx.translate(-12, -12); ctx.fillStyle = ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.lineCap = ctx.lineJoin = 'round'; if (IP[id].f) ctx.fill(IP[id].f, 'evenodd'); if (IP[id].s) ctx.stroke(IP[id].s); ctx.restore();
   }
   function picture(src) { var im = IMG[src]; if (!im) { im = IMG[src] = new Image(); im.wait = new Promise(function (done) { im.onload = function () { done(); wake(); }; im.onerror = done; }); im.src = src; } return im; }
-  function badge(ctx, K, id, x, y, rad, col, rot, img, clear) {
+  function shaped(ctx, x, y, r, shape) { ctx.beginPath(); if (shape !== 'octagon') { ctx.arc(x, y, r, 0, 7); return; } for (var j = 0; j < 8; j++) { var a = (j + .5) * Math.PI / 4; ctx[j ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r * 1.1, y + Math.sin(a) * r * 1.1); } ctx.closePath(); }
+  function badge(ctx, K, id, x, y, rad, col, rot, img, clear, shape) {
     ctx.save(); if (K.glow) { ctx.shadowColor = col; ctx.shadowBlur = rad * .9; } else if (!clear) { ctx.shadowColor = 'rgba(12,10,4,.45)'; ctx.shadowBlur = rad * .45; ctx.shadowOffsetY = rad * .22; }
-    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill(); ctx.restore();
+    ctx.fillStyle = col; shaped(ctx, x, y, rad, shape); ctx.fill(); ctx.restore();
     if (img) { var im = picture(img);
-      if (im.complete && im.naturalWidth) { ctx.save(); ctx.beginPath(); ctx.arc(x, y, rad * .96, 0, 7); ctx.clip(); var s = 2 * rad / Math.min(im.naturalWidth, im.naturalHeight); ctx.drawImage(im, x - im.naturalWidth * s / 2, y - im.naturalHeight * s / 2, im.naturalWidth * s, im.naturalHeight * s); ctx.restore(); } }
+      if (im.complete && im.naturalWidth) { ctx.save(); shaped(ctx, x, y, rad * .96, shape); ctx.clip(); var s = 2 * rad * (shape === 'octagon' ? 1.04 : 1) / Math.min(im.naturalWidth, im.naturalHeight); ctx.drawImage(im, x - im.naturalWidth * s / 2, y - im.naturalHeight * s / 2, im.naturalWidth * s, im.naturalHeight * s); ctx.restore(); } }
     else glyph(ctx, id, x, y, rad * 1.32, inkOn(col) ? '#2B2114' : '#FFFCF3', rot);
+    if (shape === 'octagon') { ctx.save(); ctx.lineJoin = 'miter'; if (K.glow) { shaped(ctx, x, y, rad, shape); ctx.strokeStyle = '#FFF1D2'; ctx.lineWidth = rad * .34; ctx.stroke(); } shaped(ctx, x, y, rad, shape); ctx.strokeStyle = '#14110C'; ctx.lineWidth = rad * .24; ctx.stroke(); ctx.restore(); return; }
     ctx.strokeStyle = K.glow ? '#FFF1D2' : '#FFFCF3'; ctx.lineWidth = rad * .13; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.stroke();
   }
   /* The named stops of a line, and which side of its dot each name goes: the side with the least line and fewest other names under it.
      Worked out once from the shot's resting camera, so names never jump about. */
   var STOPS = {};
   function stopsOf(m, width) {
-    if (!m.names) return []; var cam = m.home || fitPts(m.pts), id = [cam.lon, cam.lat, cam.deg, m.names.join('|'), !!m.rider, m.pts.join()].join('/'); if (STOPS[id]) return STOPS[id].map(function (s) { return Object.assign({}, s); }); if (Object.keys(STOPS).length > 200) STOPS = {};
+    if (!m.names) return []; if (m.rest) m = Object.assign({}, m, { pts: m.rest }); /* a link that moves with its marker keeps its words on one side */ var cam = m.home || fitPts(m.pts), id = [cam.lon, cam.lat, cam.deg, m.names.join('|'), !!m.rider, m.pts.join()].join('/'); if (STOPS[id]) return STOPS[id].map(function (s) { return Object.assign({}, s); }); if (Object.keys(STOPS).length > 200) STOPS = {};
     var k = 1280 / (cam.deg * D), z = m.pts.length - 1, px = function (x, y) { return [640 + (x - mx(cam.lon)) * k, 360 + (y - my(cam.lat)) * k]; }, C = curve(m), line = [], taken = [];
     for (var i = 0; i <= 600; i++) { var q = along(C, i / 600); line.push(px(q.x, q.y)); }
     var out = m.pts.map(function (q, i) { return { name: m.names[i] || '', lon: q[0], lat: q[1], end: i === 0 || i === z }; }).filter(function (s) { return s.end || s.name; });
@@ -490,8 +501,13 @@
     var ps = m.pts, straight = m.straight;
     if (ps.__c) return ps.__c;
     var p = ps.map(function (q) { return [mx(q[0]), my(q[1])]; }), o = [], L = [0], i, n = p.length;
+    if (m.elbow) { /* a thin line from a marker to a place, with one bend: slanting first, then level or upright */
+      if (n === 2) { var ex = p[1][0] - p[0][0], ey = p[1][1] - p[0][1], c0 = Math.min(Math.abs(ex), Math.abs(ey)); p = [p[0], Math.abs(ex) > Math.abs(ey) ? [p[0][0] + Math.sign(ex) * c0, p[1][1]] : [p[1][0], p[0][1] + Math.sign(ey) * c0], p[1]]; n = 3; }
+      for (i = 0; i < n - 1; i++) for (var h = 0; h < FINE; h++) o.push([lerp(p[i][0], p[i + 1][0], h / FINE), lerp(p[i][1], p[i + 1][1], h / FINE)]);
+    } else {
     if (n === 2) { var dx = p[1][0] - p[0][0], dy = p[1][1] - p[0][1], b = straight ? 0 : .14; p = [p[0], [(p[0][0] + p[1][0]) / 2 + dy * b * (dx > 0 ? 1 : -1), (p[0][1] + p[1][1]) / 2 - Math.abs(dx) * b], p[1]]; n = 3; }
     for (i = 0; i < n - 1; i++) { var a = p[Math.max(0, i - 1)], q = p[i], c = p[i + 1], d = p[Math.min(n - 1, i + 2)]; for (var k = 0; k < FINE; k++) { var t = k / FINE, u = t * t, v = u * t; o.push([0, 1].map(function (j) { return .5 * (2 * q[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * q[j] + 4 * c[j] - d[j]) * u + (3 * q[j] - a[j] - 3 * c[j] + d[j]) * v); })); } }
+    }
     o.push(p[n - 1]); for (i = 1; i < o.length; i++) L.push(L[i - 1] + Math.hypot(o[i][0] - o[i - 1][0], o[i][1] - o[i - 1][1]));
     var r = { p: o, L: L, len: L[L.length - 1] }; Object.defineProperty(ps, '__c', { value: r, enumerable: false }); return r;
   }
@@ -535,7 +551,7 @@
     if (m.kind === 'hl') return m; var a = m.kind === 'line' ? (m.pts[0][0] + m.pts[m.pts.length - 1][0]) / 2 : m.lon, s = 360 * Math.round((lon - a) / 360), o; if (!s) return m; o = Object.assign({}, m);
     if (m.kind !== 'line') { o.lon += s; return o; }
     var T = m.pts.__t; if (!T) { T = {}; Object.defineProperty(m.pts, '__t', { value: T, enumerable: false }); }
-    o.pts = T[s] || (T[s] = m.pts.map(function (q) { return [q[0] + s, q[1]]; })); if (m.home) o.home = Object.assign({}, m.home, { lon: m.home.lon + 360 * Math.round((a + s - m.home.lon) / 360) }); return o;
+    o.pts = T[s] || (T[s] = m.pts.map(function (q) { return [q[0] + s, q[1]]; })); if (m.rest) o.rest = m.rest.map(function (q) { return [q[0] + s, q[1]]; }); if (m.home) o.home = Object.assign({}, m.home, { lon: m.home.lon + 360 * Math.round((a + s - m.home.lon) / 360) }); return o;
   }
   /* resolves when everything this moment needs has been read from disk. The exporter waits for it before each frame. */
   function readyFor(cv, sc) {
@@ -543,11 +559,13 @@
     var l = sc.clear ? [] : need(k, mx(sc.cam.lon), my(sc.cam.lat), q[0], q[1]).map(function (t) { return tile(t[3]).wait; }); (sc.marks || []).forEach(function (m) { if (m.img) l.push(picture(m.img).wait); }); return Promise.all(l);
   }
   function render(cv, sc) {
-    if (!ready) return false; use(sc.borders); var all = sc.marks || [], stay = all.filter(function (m) { return m.fade === undefined; }); if (stay.length === all.length) return paint(cv, sc);
-    /* Something is going away. The picture with it melts into the picture without it, so that everything about it fades together: colour, words and the darker map around it. */
-    var W = cv.width, H = cv.height, a = all.filter(function (m) { return m.fade !== undefined; })[0].fade, ctx = cv.getContext('2d'), F = cv.__f || (cv.__f = document.createElement('canvas')), x; if (F.width !== W || F.height !== H) { F.width = W; F.height = H; } x = F.getContext('2d');
-    paint(cv, sc); x.globalCompositeOperation = 'copy'; x.drawImage(cv, 0, 0); paint(cv, Object.assign({}, sc, { marks: stay, same: true })); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (sc.clear) { ctx.globalCompositeOperation = 'destination-in'; ctx.globalAlpha = 1 - a; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'lighter'; } ctx.globalAlpha = a; ctx.drawImage(F, 0, 0); ctx.restore(); return true;
+    if (!ready) return false; use(sc.borders); var all = sc.marks || [], out = []; all.forEach(function (m) { if (m.fade !== undefined && out.indexOf(m.fade) < 0) out.push(m.fade); }); if (!out.length) return paint(cv, sc);
+    /* Something is going away. The picture with it melts into the picture without it, so that everything about it fades together: colour, words and the darker map around it. Things that left at different moments do so one after another. */
+    var W = cv.width, H = cv.height, ctx = cv.getContext('2d'), F = cv.__f || (cv.__f = document.createElement('canvas')), x; if (F.width !== W || F.height !== H) { F.width = W; F.height = H; } x = F.getContext('2d'); out.sort(function (a, b) { return b - a; }); paint(cv, sc);
+    for (var n = out.length - 1; n >= 0; n--) {
+      var a = n ? out[n] / out[n - 1] : out[n]; x.globalCompositeOperation = 'copy'; x.drawImage(cv, 0, 0); paint(cv, Object.assign({}, sc, { marks: all.filter(function (m) { return m.fade === undefined || m.fade > out[n]; }), same: true })); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (sc.clear) { ctx.globalCompositeOperation = 'destination-in'; ctx.globalAlpha = 1 - a; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'lighter'; } ctx.globalAlpha = a; ctx.drawImage(F, 0, 0); ctx.restore();
+    } return true;
   }
   function paint(cv, sc) {
     var ctx = cv.getContext('2d'), W = cv.width, H = cv.height, u = W / 1280, K = LOOKS[sc.look] || LOOKS.field, cam = sc.cam, V = view(cv, cam), k = W / (cam.deg * D), cx = mx(cam.lon), cy = my(cam.lat), i;
@@ -587,9 +605,16 @@
         if (fill && !sc.clear) { g.fillStyle = K.water; g.strokeStyle = K.coast; g.lineWidth = .8 * u; lakesIn(T, cam.deg, u, near).forEach(function (o) { g.globalAlpha = o.a; g.fill(o.p, 'evenodd'); g.globalAlpha = o.a * .7; g.stroke(o.p); }); g.globalAlpha = 1; }
       });
     });
+    marks.forEach(function (m) { /* a highlight that pulses: its outline widens and pales, on the outside only */
+      if (m.kind !== 'hl' || m.p <= 0 || m.ring === undefined) return; var ps = [].concat.apply([], m.keys.map(function (q) { return PLACE[q] ? seen(PLACE[q].rings, T) : []; })), out = new Path2D(), r = 1 - (1 - m.ring) * (1 - m.ring); g.save(); g.strokeStyle = PALE(K); g.globalAlpha = (1 - m.ring) * .13; out.rect(0, 0, w, h); out.addPath(path(ps, T)); g.clip(out, 'evenodd'); out = path([].concat.apply([], ps.map(open)), T); for (var q = 1; q <= 9; q++) { g.lineWidth = (5 + 88 * r * Math.pow(q / 9, 1.3)) * u; g.stroke(out); } g.restore();
+    });
     marks.forEach(function (m) {
       if (m.kind !== 'line' || m.p <= 0) return;
       var C = curve(m), tip = along(C, m.p), p = new Path2D(); C.p.slice(0, tip.i).forEach(function (q, j) { p[j ? 'lineTo' : 'moveTo']((q[0] - cx) * k + w / 2, (q[1] - cy) * k + h / 2); }); p.lineTo((tip.x - cx) * k + w / 2, (tip.y - cy) * k + h / 2);
+      if (m.link) { if (!sc.clear) { g.strokeStyle = K.halo; g.lineWidth = K.glow ? .01 : 6 * u; g.stroke(p); } g.strokeStyle = m.color || K.line; g.lineWidth = 2.8 * u; if (m.dash) g.setLineDash([9 * u, 8 * u]); g.stroke(p); g.setLineDash([]); return; }
+      if (m.glow) { /* a bright core in a soft halo, as the trade routes of a night map */
+        g.save(); g.strokeStyle = m.color || K.line; [[46, .05], [35, .07], [26, .1], [18, .14], [11.5, .24]].forEach(function (q) { g.lineWidth = q[0] * u; g.globalAlpha = q[1]; g.stroke(p); }); g.globalAlpha = 1; if (m.dash) g.setLineDash([13 * u, 11 * u]); g.lineWidth = 5.4 * u; g.stroke(p); g.strokeStyle = blend(m.color || K.line, '#FFFFFF', .72); g.lineWidth = 2.4 * u; g.stroke(p); g.restore(); return;
+      }
       if (!sc.clear) { g.strokeStyle = K.glow ? 'rgba(143,220,242,.18)' : 'rgba(0,0,0,.2)'; g.save(); g.translate(K.glow ? 0 : 2 * u, K.glow ? 0 : 4 * u); g.lineWidth = (K.glow ? 17 : 6) * u; g.stroke(p); g.restore(); g.strokeStyle = K.halo; g.lineWidth = K.glow ? 0.01 : 9 * u; g.stroke(p); }
       g.strokeStyle = m.color || K.line; g.lineWidth = 5 * u; if (m.dash) g.setLineDash([13 * u, 11 * u]); g.stroke(p); g.setLineDash([]);
     });
@@ -614,33 +639,39 @@
       marks.forEach(function (m) {
         if (m.kind === 'hl' && m.p > .8 && !m.noname) m.keys.forEach(function (key) {
           sc.where(key, m.shot).forEach(function (w) { var c0 = sc.at(key, w[0], 0); if (!c0 || w[1] <= 0) return; var q = pt(c0.lon, c0.lat), s = c0.z * c0.deg / cam.deg, z = Math.max(12, Math.min(c0.beside ? 24 : 34, s)) * u, a = w[1] * soft((m.p - .8) / .2) * clamp((s - 6) / 4);
-          var how = c0.beside ? { gap: z * .14, w: 700 } : { gap: z * .24, color: inkOn(m.color || K.hl[0]) ? '#2B2114' : '#FFFCF3', nohalo: 1, w: 700, rot: c0.rot };
+          var how = c0.beside ? { gap: z * .14, w: 700 } : { gap: z * .24, color: inkOn(m.tone || m.color || K.hl[0]) ? '#2B2114' : '#FFFCF3', nohalo: 1, w: 700, rot: c0.rot };
           if (c0.two) c0.two.forEach(function (t, i) { words(t, q[0], q[1] + (i - .5) * 1.2 * z, z, a, how); }); else words(EN[key].toUpperCase(), q[0], q[1], z, a, how); });
         });
       });
     }
     marks.forEach(function (m) {
       if (m.kind !== 'line' || m.p <= 0) return; var C = curve(m), col = m.color || K.line, tip = along(C, m.p), q = V.proj(tip.x, tip.y);
-      if (m.p < 1 && m.p > .001 && !m.rider) { ctx.fillStyle = col; ctx.strokeStyle = K.glow ? '#fff' : '#FFFAEE'; ctx.lineWidth = 3 * u; ctx.beginPath(); ctx.arc(q[0], q[1], 8 * u, 0, 7); ctx.fill(); ctx.stroke(); }
+      if (m.p < 1 && m.p > .001 && !m.rider) { ctx.fillStyle = col; ctx.strokeStyle = K.glow ? '#fff' : '#FFFAEE'; ctx.lineWidth = 3 * u; ctx.beginPath(); ctx.arc(q[0], q[1], (m.link ? 4 : 8) * u, 0, 7); ctx.fill(); if (!m.link) ctx.stroke(); }
       var tr = !!m.rider; stopsOf(m, words.width).forEach(function (s, si) {
+        if (m.link && !si) return; /* the marker sits there */
         if (s.at === undefined) { var bd = 1e9; C.p.forEach(function (z, j) { var d = Math.hypot(z[0] - mx(s.lon), z[1] - my(s.lat)); if (d < bd) { bd = d; s.at = C.L[j] / C.len; } }); if (si && s.at > .98) s.at = m.rider ? 1 : .97; }
-        var a = si === 0 && m.pre !== undefined ? m.pre : soft(s.at >= 1 ? (m.p - .965) / .035 : (m.p - s.at + .004) / .03); if (a <= 0) return; var p = pt(s.lon, s.lat), rr = 7.5 * u * (1 + .5 * Math.sin(a * 3.14)); ctx.globalAlpha = a; ctx.fillStyle = '#FFFDF6'; ctx.strokeStyle = col; ctx.lineWidth = 4 * u; ctx.beginPath(); ctx.arc(p[0], p[1], rr, 0, 7); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
+        var a = si === 0 && m.pre !== undefined ? m.pre : soft(s.at >= 1 ? (m.p - .965) / .035 : (m.p - s.at + .004) / .03); if (a <= 0) return; var p = pt(s.lon, s.lat), rr = (m.link ? 5 : 7.5) * u * (1 + .5 * Math.sin(a * 3.14)); ctx.globalAlpha = a; ctx.fillStyle = '#FFFDF6'; ctx.strokeStyle = col; ctx.lineWidth = (m.link ? 2.8 : 4) * u; ctx.beginPath(); ctx.arc(p[0], p[1], rr, 0, 7); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
         ctx.textRendering = 'geometricPrecision'; ctx.letterSpacing = '0px'; ctx.font = '700 ' + 20 * u + 'px Montserrat, sans-serif'; var nw = ctx.measureText(s.name).width, x0 = p[0] + s.dx * u - nw * s.from; a *= clamp((W - 14 * u - x0 - nw) / (40 * u)) * clamp((x0 - 14 * u) / (40 * u) + 1);
         if (sc.small !== true) words(s.name, x0, p[1] + s.dy * u, 20 * u, a, { left: 1, w: 700 });
       });
     });
+    function ring(x, y, r, a) { ctx.save(); ctx.globalAlpha = (1 - a) * .9; ctx.strokeStyle = PALE(K); ctx.lineWidth = (7 - 4 * a) * u; ctx.beginPath(); ctx.arc(x, y, r * (1 + 1.7 * (1 - (1 - a) * (1 - a))), 0, 7); ctx.stroke(); ctx.restore(); } /* a: how far this wave has got */
+    function strip(s, x, y, a) { /* white capitals on a black strip that opens from the middle */
+      if (a <= 0) return; ctx.save(); ctx.font = '700 ' + 17 * u + 'px Montserrat, sans-serif'; ctx.textAlign = 'left'; ctx.textRendering = 'geometricPrecision'; ctx.letterSpacing = 1.4 * u + 'px'; var tw = ctx.measureText(s).width - 1.4 * u, w = (tw + 20 * u) * a; ctx.beginPath(); ctx.rect(x - w / 2, y, w, 27 * u); ctx.fillStyle = '#14110C'; ctx.fill(); if (K.glow) { ctx.strokeStyle = 'rgba(255,241,210,.55)'; ctx.lineWidth = 1.5 * u; ctx.stroke(); } ctx.clip(); ctx.fillStyle = '#FFFCF3'; ctx.fillText(s, x - tw / 2, y + 14 * u); ctx.restore();
+    }
     marks.forEach(function (m) { /* whatever travels along a route, above its stops */
       if (m.kind !== 'line' || !m.rider || m.p <= 0) return; var C = curve(m), a = along(C, m.p), b = along(C, Math.max(0, m.p - .012)), f = along(C, Math.min(1, m.p + .012)), q = V.proj(a.x, a.y), q0 = V.proj(b.x, b.y), q1 = V.proj(f.x, f.y), an = Math.atan2(q1[1] - q0[1], q1[0] - q0[0]) + Math.PI / 2, rad = 21 * u * (sc.small ? 1.9 : 1) * (m.p < .001 && m.pre !== undefined ? .2 + .8 * m.pre : 1);
       badge(ctx, K, m.rider, q[0], q[1], rad, m.color || K.line, (ICONS[m.rider] || {}).turn ? an : 0, null, sc.clear);
     });
     marks.forEach(function (m) {
-      if (m.kind !== 'icon' || m.p <= 0) return; var p = pt(m.lon, m.lat), col = m.color || K.pen, big = (m.size || 1) * (sc.small ? 1.8 : 1), t = clamp(m.p / .6), pop = t < 1 ? 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2) : 1, tx, ty = p[1]; pop = Math.max(.01, pop);
-      if (m.icon === 'pin' && !m.img) { var s = 46 * u * big, up = (1 - soft(t)) * 40 * u; ctx.save(); ctx.globalAlpha = soft(t * 2); if (!sc.clear) { ctx.fillStyle = 'rgba(12,10,4,.35)'; ctx.beginPath(); ctx.ellipse(p[0], p[1], 9 * u * big, 4 * u * big, 0, 0, 7); ctx.fill(); } glyph(ctx, 'pin', p[0], p[1] - s * .417 - up, s * 1.14, K.glow ? '#FFF1D2' : '#FFFCF3'); glyph(ctx, 'pin', p[0], p[1] - s * .417 - up, s, col); ctx.restore(); tx = p[0] + s * .42; ty = p[1] - s * .55; }
-      else { var rad = 22 * u * big * pop; badge(ctx, K, m.icon, p[0], p[1], rad, col, 0, m.img, sc.clear); tx = p[0] + 32 * u * big; }
+      if (m.kind !== 'icon' || m.p <= 0) return; var p = pt(m.lon, m.lat), col = m.color || K.pen, big = (m.size || 1) * (sc.small ? 1.8 : 1), t = m.whole ? 1 : clamp(m.p / .6), oct = m.shape === 'octagon', pop = t < 1 ? 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2) : 1, tx, ty = p[1]; pop = Math.max(.01, pop); if (m.shift) { p[0] += m.shift[0] * u; p[1] += m.shift[1] * u; ty = p[1]; } if (m.ring !== undefined) ring(p[0], p[1] - (m.icon === 'pin' && !m.img && !oct ? 25 * u * big : 0), 22 * u * big, m.ring);
+      if (m.icon === 'pin' && !m.img && !oct) { var s = 46 * u * big, up = (1 - soft(t)) * 40 * u; ctx.save(); ctx.globalAlpha = soft(t * 2); if (!sc.clear) { ctx.fillStyle = 'rgba(12,10,4,.35)'; ctx.beginPath(); ctx.ellipse(p[0], p[1], 9 * u * big, 4 * u * big, 0, 0, 7); ctx.fill(); } glyph(ctx, 'pin', p[0], p[1] - s * .417 - up, s * 1.14, K.glow ? '#FFF1D2' : '#FFFCF3'); glyph(ctx, 'pin', p[0], p[1] - s * .417 - up, s, col); ctx.restore(); tx = p[0] + s * .42; ty = p[1] - s * .55; }
+      else { var rad = 22 * u * big * pop; badge(ctx, K, m.icon, p[0], p[1], rad, col, 0, m.img, sc.clear, m.shape); tx = p[0] + 32 * u * big; }
+      if (oct) { if (sc.small !== true && m.text) strip(m.text.toUpperCase(), p[0], p[1] + 21 * u * big, soft((m.p - .45) / .4)); return; }
       if (sc.small !== true && m.text) words(m.text, tx, ty, 24 * u, soft((m.p - .45) / .4), { left: 1, w: 700, color: K.glow ? '#FFF1D2' : K.text });
     });
     marks.forEach(function (m) {
-      if (m.kind !== 'point' || m.p <= 0) return; var p = pt(m.lon, m.lat), col = m.color || K.pen, dr = soft(m.p / .55), ta = soft((m.p - .5) / .4), big = sc.small ? 1.7 : 1, tx, ty, rx = (m.rx || 46) * u * big, ry = (m.ry || 38) * u * big;
+      if (m.kind !== 'point' || m.p <= 0) return; var p = pt(m.lon, m.lat), col = m.color || K.pen, dr = soft(m.p / .55), ta = soft((m.p - .5) / .4), big = sc.small ? 1.7 : 1, tx, ty, rx = (m.rx || 46) * u * big, ry = (m.ry || 38) * u * big; if (m.ring !== undefined) ring(p[0], p[1], m.style === 'circle' ? Math.max(rx, ry) : 14 * u * big, m.ring);
       if (m.style === 'circle') { if (!K.glow && !sc.clear) { ctx.globalAlpha = .35; pen(ctx, loop(p[0] + 1.5 * u, p[1] + 3 * u, rx, ry, 11 + flick), dr, 7 * u * big, '#1b120a', 5 + flick); ctx.globalAlpha = 1; } pen(ctx, loop(p[0], p[1], rx, ry, 11 + flick), dr, 7 * u * big, col, 5 + flick); tx = p[0] + rx + 18 * u; ty = p[1] - ry * .55; }
       else if (m.style === 'arrow') {
         var q = u * big, jx = (flick - 1) * 2 * u, A = [p[0] + 120 * q, p[1] - 84 * q], M = [p[0] + 20 * q + jx, p[1] - 90 * q], E = [p[0] + 10 * q, p[1] - 10 * q], sh = clamp(dr / .9), hd = clamp((dr - .9) / .1), an = Math.atan2(E[1] - M[1], E[0] - M[0]), j, passes = [];
@@ -678,8 +709,38 @@
       T += s.secs; return o;
     });
   }
+  /* ---- things that act: how a marker arrives (`how`), and what it does later (`then`) ---- */
+  var HOW = { fly: 1.2, from: .7 }, LASTS = { move: 1.2, color: .6, pulse: 1.6, away: FADE }, NONE = [];
+  function PALE(K) { return K.glow ? '#FFF1D2' : '#FFFCF3'; }
+  function blend(a, b, t) { function n(c, i) { return parseInt(c.slice(1 + i * 2, 3 + i * 2), 16); } return '#' + [0, 1, 2].map(function (i) { return ('0' + Math.round(lerp(n(a, i), n(b, i), clamp(t))).toString(16)).slice(-2); }).join(''); }
+  function nearest(lon, to) { return lon + 360 * Math.round((to - lon) / 360); }
+  function whose(shots, id) { for (var a = 0; a < shots.length; a++) for (var b = 0; b < shots[a].marks.length; b++) if (shots[a].marks[b].id === id) return { m: shots[a].marks[b], a: a }; return null; }
+  /* The steps of a thing in order, with `t` in seconds of the clip and `in`, the shot they belong to. One in a shot before its own, or in a shot that is gone, does nothing. None happens before the thing is there */
+  function steps(shots, P, m, a) {
+    if (!m.then || !m.then.length) return NONE; var on = P[a].t0 + P[a].m[shots[a].marks.indexOf(m)][0]; return m.then.map(function (s) { var i = -1; shots.forEach(function (z, j) { if (z.id === s.shot) i = j; }); return i < a ? null : Object.assign({}, s, { in: i, t: Math.max(on, P[i].t0 + Math.max(0, Math.min(s.at, P[i].secs - .05))) }); }).filter(Boolean).sort(function (x, y) { return x.t - y.t; });
+  }
+  function placeAt(m, L, t) { var x = m.lon, y = m.lat; L.forEach(function (s) { if (s.do !== 'move' || t < s.t) return; var g = soft((t - s.t) / LASTS.move); x = lerp(x, nearest(s.lon, x), g); y = ilat(lerp(my(y), my(s.lat), g)); }); return [x, y]; }
+  /* Puts the place, colour and ring of this moment into q, the copy that is drawn. Answers false if the thing has left */
+  function act(q, shots, P, m, a, t, look) {
+    var L = steps(shots, P, m, a), K = LOOKS[look] || LOOKS.field, on = true, c = m.color || (m.kind === 'hl' ? K.hl[0] : m.kind === 'line' ? K.line : K.pen), flash = 0, tone = c, put = false;
+    if (m.kind === 'icon' || m.kind === 'point') { var p = placeAt(m, L, t); q.lon = p[0]; q.lat = p[1]; }
+    L.forEach(function (s) {
+      var d = t - s.t; if (d < 0) return; if (s.do === 'away') { q.fade = Math.min(q.fade === undefined ? 1 : q.fade, 1 - soft(d / FADE)); if (q.fade <= 0) on = false; }
+      if (s.do === 'pulse' && d < LASTS.pulse) q.ring = d / (LASTS.pulse / 2) % 1; if (s.do === 'color' && s.color) { put = true; c = blend(c, s.color, soft(d / .2)); flash = d < .14 ? d / .14 : 1 - soft((d - .14) / .46); if (d > .14) tone = s.color; }
+    });
+    if (put) { q.color = blend(c, '#FFFFFF', flash * .72); q.tone = tone; } if (m.kind !== 'icon' || !HOW[m.how]) return on;
+    if (q.p >= 1) { q.whole = 1; return on; } var e = Math.pow(1 - q.p, 3), z = shots[a];
+    if (m.how === 'fly') { /* from the edge of the frame that is nearest when the camera has come to rest */
+      var v = view({ width: 1280, height: 720 }, { lon: z.cam.lon, lat: z.cam.lat, deg: z.cam.deg, tilt: z.still ? 0 : tiltFor(z.cam.deg) }).proj(mx(nearest(m.lon, z.cam.lon)), my(m.lat)), d = [v[0], 1280 - v[0], v[1], 720 - v[1]], n = d.indexOf(Math.min.apply(null, d)), far = Math.max(0, d[n]) + 64 * (m.size || 1); q.whole = 1; q.shift = [[-far, 0], [far, 0], [0, -far], [0, far]][n].map(function (x) { return x * e; });
+    } else { var o = whose(shots, m.src); if (o && o.m.lon !== undefined && o.a <= a) { var h = placeAt(o.m, steps(shots, P, o.m, o.a), t); q.whole = 1; q.size = (m.size || 1) * (1 - .4 * e); q.lon = lerp(q.lon, nearest(h[0], q.lon), e); q.lat = ilat(lerp(my(q.lat), my(h[1]), e)); } }
+    return on;
+  }
+  function settled(marks, shots) { /* links hang on their markers, and what comes out of a marker lies under it */
+    marks = marks.filter(function (q) { if (!q.link) return true; var o = marks.filter(function (x) { return x.id === q.link; })[0]; if (!o) return !whose(shots, q.link); q.rest = q.pts; q.pts = [[nearest(o.lon, q.pts[1][0]), o.lat]].concat(q.pts.slice(1)); if (o.fade !== undefined) q.fade = Math.min(q.fade === undefined ? 1 : q.fade, o.fade); return true; });
+    marks.slice().forEach(function (q) { if (q.how !== 'from') return; var i = marks.indexOf(q), j = -1; marks.forEach(function (x, n) { if (x.id === q.src && x.kind === 'icon') j = n; }); if (j >= 0 && i > j) { marks.splice(i, 1); marks.splice(j, 0, q); } }); return marks;
+  }
   function timed(m) { return typeof m.at === 'number' && !m.follow; } /* a route the camera follows starts with the camera */
-  function dur(m) { return m.kind === 'hl' ? 1.25 + .3 * (m.keys.length - 1) : m.kind === 'line' ? 2.6 : m.kind === 'icon' ? .6 : .75; }
+  function dur(m) { if (m.link) return 1; if (m.kind === 'icon' && HOW[m.how]) return HOW[m.how]; return m.kind === 'hl' ? 1.25 + .3 * (m.keys.length - 1) : m.kind === 'line' ? 2.6 : m.kind === 'icon' ? .6 : .75; }
   function total(shots) { return shots.reduce(function (a, s) { return a + s.secs; }, 0); }
   function mixCam(a, b, t) { var y0 = my(a.lat), y1 = my(b.lat), r = b.deg / a.deg, g = Math.abs(r - 1) < .02 ? t : (1 - Math.pow(r, t)) / (1 - r); return { lon: lerp(a.lon, b.lon, g), lat: ilat(lerp(y0, y1, g)), deg: a.deg * Math.pow(r, t) }; }
   function drift(cam, dt, still) { return still ? cam : { lon: cam.lon, lat: cam.lat, deg: cam.deg * (1 - .045 * (1 - Math.exp(-dt / 4.2))) }; }
@@ -726,7 +787,7 @@
     var s = shots[i], o = P[i], lt = tt - o.t0, cam, prev = i ? shots[i - 1] : null, tb = s.still ? 0 : tiltFor(s.cam.deg), tl = tb;
     if (prev && lt < o.travel) { cam = travel(prev, s, o, lt); tl = o.follow ? ride(prev, s, o).tilt(lt / o.travel) : lerp(prev.still ? 0 : tiltFor(prev.cam.deg), tb, soft(lt / o.travel)); } else cam = drift(s.cam, lt - o.travel, s.still);
     cam = { lon: cam.lon, lat: cam.lat, deg: opt && opt.small ? Math.min(150, cam.deg * 1.55) : cam.deg, tilt: tl };
-    var marks = []; shots.forEach(function (z, a) { if (a > i + 1) return; z.marks.forEach(function (m, b) { var fade; if (typeof m.until === 'number' && i >= m.until) { fade = i > m.until ? 0 : 1 - soft((tt - P[i].t0) / FADE); if (fade <= 0) return; } var w = P[a].m[b], pr = clamp((tt - P[a].t0 - w[0]) / w[1]); var pre; if (m.kind === 'line') { pr = soft(pr); if (P[a].follow && m.follow && ride(shots[a - 1], z, P[a]).legs > 1) pr = P[a].ride.run((tt - P[a].t0) / P[a].travel); pre = clamp((tt - P[a].t0 - w[0] + (timed(m) ? 0 : 1.1)) / .2); if (!pr && pre && (m.stops || m.names)) pr = 1e-6; } if (pr > 0) marks.push(Object.assign({}, m, { p: pr, pre: pre, home: z.cam, shot: a, fade: fade })); }); });
+    var acts = false, marks = []; shots.forEach(function (z, a) { if (a > i + 1) return; z.marks.forEach(function (m, b) { var fade; if (typeof m.until === 'number' && i >= m.until) { fade = i > m.until ? 0 : 1 - soft((tt - P[i].t0) / FADE); if (fade <= 0) return; } var w = P[a].m[b], pr = clamp((tt - P[a].t0 - w[0]) / w[1]); var pre; if (m.kind === 'line') { pr = soft(pr); if (P[a].follow && m.follow && ride(shots[a - 1], z, P[a]).legs > 1) pr = P[a].ride.run((tt - P[a].t0) / P[a].travel); pre = clamp((tt - P[a].t0 - w[0] + (timed(m) ? 0 : 1.1)) / .2); if (!pr && pre && !m.link && (m.stops || m.names)) pr = 1e-6; } if (pr > 0) { var q = Object.assign({}, m, { p: pr, pre: pre, home: z.cam, shot: a, fade: fade }); if (m.then || m.how) { if (!act(q, shots, P, m, a, tt, look)) return; } if (m.then || m.how || m.link) acts = true; marks.push(q); } }); }); if (acts) marks = settled(marks, shots);
     var mine = quiet(shots, i), names = mine.map(function (n) { return [n, i === 0 ? 1 : soft((lt - o.travel * .7) / (o.travel * .4 || 1)), s.cam, i]; });
     if (prev && lt < o.travel) quiet(shots, i - 1).forEach(function (n) { var a = placeName(shots, i - 1, n, 1), b = mine.includes(n) && placeName(shots, i, n, 1); if (a && b && a.lon === b.lon && a.lat === b.lat) names = names.map(function (q) { return q[0] === n ? [n, 1, s.cam, i] : q; }); else names.push([n, 1 - soft(lt / (o.travel * .3)), prev.cam, i - 1]); });
     return { look: look, borders: borders, cam: cam, marks: marks, names: names, t: t, shot: i, local: clamp(lt / o.secs), clear: opt && opt.clear, small: opt && opt.small, exact: opt && opt.exact, at: function (key, a, faint) { return placeName(shots, a, key, faint); },
@@ -746,7 +807,7 @@
   function trace(cv, cam, m) { var V = view(cv, cam); return curve(byCamera(m, cam.lon)).p.map(function (q) { return V.proj(q[0], q[1]); }); }
   /* load the letters a clip uses, before the first frame */
   function fonts(shots) { var t = 'EGYPT Suez ' + Object.keys(EN).map(function (k) { return EN[k]; }).join('') + JSON.stringify(shots || '', function (k, v) { return k === 'img' ? undefined : v; }); NATURE.forEach(function (r) { t += r[0]; }); return document.fonts ? Promise.all(['600', '700'].map(function (w) { return document.fonts.load(w + ' 20px Montserrat', t + t.toUpperCase()); })).then(function () { STOPS = {}; SHOTS = new WeakMap(); }) : Promise.resolve(); }
-  window.MapCore = { load: load, loadStates: loadStates, ready: readyFor, icons: ICONS, motion: motion, wide: wide, widest: widest, fitPts: fitPts, trace: trace, render: render, frame: frame, plan: plan, passes: passes, total: total, hit: hit, outline: outline, fit: fit, fitBox: fitBox, center: center, use: use, disputes: disputes, reach: reach, quiet: quiet, looks: LOOKS, names: EN, places: PLACE, tiltFor: tiltFor, fonts: fonts, chip: function () { return GL && GL.g; },
+  window.MapCore = { steps: function (shots, m) { var o = whose(shots, m.id); return o ? steps(shots, plan(shots), o.m, o.a) : []; }, lasts: LASTS, placeAt: function (shots, m, t) { var o = whose(shots, m.id); return o ? placeAt(o.m, steps(shots, plan(shots), o.m, o.a), t) : [m.lon, m.lat]; }, load: load, loadStates: loadStates, ready: readyFor, icons: ICONS, motion: motion, wide: wide, widest: widest, fitPts: fitPts, trace: trace, render: render, frame: frame, plan: plan, passes: passes, total: total, hit: hit, outline: outline, fit: fit, fitBox: fitBox, center: center, use: use, disputes: disputes, reach: reach, quiet: quiet, looks: LOOKS, names: EN, places: PLACE, tiltFor: tiltFor, fonts: fonts, chip: function () { return GL && GL.g; },
     project: function (cv, cam, lo, la) { return view(cv, cam).proj(mx(lo), my(la)); }, back: function (cv, cam, x, y) { return view(cv, cam).back(x, y); },
     kit: { soft: soft, push: push, lerp: lerp, clamp: clamp, rnd: rnd, pen: pen, loop: loop, paperGrain: paperGrain, inkOn: inkOn }, /* shared with quotes/engine/page.js, so that both apps have the same paper and the same pen */
     get nature() { return NATURE; }, whenReady: function (f) { waiting.push(f); return function () { waiting = waiting.filter(function (g) { return g !== f; }); }; } };

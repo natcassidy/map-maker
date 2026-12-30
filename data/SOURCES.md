@@ -18,6 +18,8 @@ python3 tools/build_relief.py    # mountains: about ten minutes, and 1 GB more o
 | Coast around Vancouver only | GSHHG 2.3.7, full resolution | LGPL 3 or later. Notice in `engine/data/GSHHG-LICENSE.txt` |
 | Lettering | Montserrat and Barlow | SIL Open Font License, in `engine/fonts/` |
 
+**Flags of countries** (`app/assets/flags/`): flag-icons 7.10.0 by Panayiotis Lipiridis, the square set, MIT licence. Its text is in the same folder and goes into the app. `app/ui/flags.js` says which flag belongs to which country. Today's flags only: for a historical one, use your own image.
+
 **Sharp areas** run from 30 W to 60 E and 15 N to 60 N (plus the Horn of Africa and southern Red Sea), and across western North America from
 150 W to 105 W and 30 N to 60 N, with a few gaps. They are the places the test clips zoom into. Everywhere else has mountains four times coarser,
 which look soft once the frame is under about 20 degrees wide. Round the edge of the sharp areas the two melt together over 2.5 degrees, so no line shows.

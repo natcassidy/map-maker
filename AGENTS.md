@@ -67,7 +67,7 @@ When easy and powerful conflict, easy wins.
 | `engine/engine.js` | The real map drawing engine, from stage 1. No dependencies |
 | `engine/data/` | Finished map data the engine reads. Built by `tools/`, so do not edit by hand |
 | `engine/fonts/` | Montserrat and Barlow, packaged |
-| `clips/*.json` | Six test clips, and one clip in each look (`look-*.json`), in the format under "How a map is stored". `6-hormuz.json` has typed times, a fade and names of seas |
+| `clips/*.json` | Eight test clips, and one clip in each look (`look-*.json`), in the format under "How a map is stored". `6-hormuz.json` has typed times, a fade and names of seas. `7-french-claim.json` and `8-front-line.json` have markers that fly in, move and pulse |
 | `tools/export.py` | Clip to PNG frames to MP4. Also live preview and stills |
 | `tools/check_clip.py`, `tools/check_see_through.py`, `tools/check_geo.py` | Checks for finished videos and for map data |
 | `tools/fetch_data.py`, `build_geo.py`, `build_relief.py` | Rebuild `engine/data/` from the originals |
@@ -114,6 +114,7 @@ The owner sent `design/next/PROMPT.md`: seven parts, so that Meridian can replac
 Do not reopen these without asking the owner.
 
 - **A clip is a row of shots.** No tracks, no keyframes, no easing curves and no layers panel. The play bar shows the shots and the moment each thing happens, and both can be dragged (30 December 2026). That is as far as it goes.
+- **What a thing does later is a list of steps, one time each** ("Then...": move, change colour, pulse, go away). No end times, no durations, no curves. Added on 30 December 2026 with the owner's list.
 - **Each thing may have one typed time,** "Appears at 5.5 seconds", to match a voiceover. The owner agreed to this on 28 December 2026. It is one number, not the start of a timeline: do not add an end time, a duration or a second one.
 - **Five visible tools:** Move, Highlight, Route, Marker, Label. Clicking the map with Move opens a short menu offering the same things.
 - **Moving the map never changes the clip by itself.** The app offers "Pan to here" (or "Zoom in to here"), "Change this shot" and "Go back". Play and Make video would leave the new view out, so they ask first (an agent added that, because the owner lost a zoom that way twice; the owner has not commented on it).
@@ -153,13 +154,31 @@ Every mark also has:
 - `name`: the line shown under the shot.
 - `when`: `'moving'` or `'after'`.
 - `until`: the number of the shot that removes it. Missing means it stays to the end. When shots are added, moved or deleted, `followShots` in `ui/maps.js` keeps it on the same shot.
+- `then`: what it does after it has appeared, in any order. **Replace this list, never change it in place,** or Undo breaks (`copyShots` copies marks one level deep). `shot` is the id of a shot, not its number. A step in a shot before the thing's own does nothing.
+
+```js
+then: [
+  { id, do: 'move',  shot: shotId, at, lon, lat },   // 1.2 s. Markers and labels
+  { id, do: 'color', shot: shotId, at, color },      // a flash, then the new colour, 0.6 s
+  { id, do: 'pulse', shot: shotId, at },             // a pale ring, twice. Markers and highlights
+  { id, do: 'away',  shot: shotId, at },             // half a second
+]
+```
+
 - `at`: a typed time, in seconds **from the start of its shot**. The screen shows seconds of the clip. It wins over `when`. A route the camera follows ignores it.
+
+A marker (`icon`) may also have:
+
+- `how`: how it arrives. Missing is popping up, `'fly'` comes from the nearest edge of the frame, `'from'` slides out from behind the marker `src`.
+- `shape: 'octagon'`: black outline, and its words in white on a black strip underneath.
+
+A `line` may have `glow: true`, and one that hangs on a marker has `link: markId, elbow: true`. It has two points, or three if the maker moved its bend. The first is always where the marker is: `tidy` in `ui/maps.js` keeps it so, and removes the line when its marker goes. `tidy` runs after every change.
 
 `views` has one place for each point of a route. It counts only while the camera follows the route, and never for the last point: there the camera is at the `cam` of the shot. Whoever adds, moves or removes a point does the same to `views` (`viewsOf`, `setViews`, `carryView` in `ui/maps.js`).
 
 If `color` is missing, the look's default colour is used. `img` is the user's own picture: a 512 x 512 copy, written into the map file itself.
 
-On disk each map is `Maps/<id>.json`: the fields above, plus `format: 3`, `id`, `changed` (a date) and, for the four samples, `example: true`. If you change the format, raise the number and keep reading the old one. Format 1 had no `borders`, `set`, `seas`, `at` or `'auto'`, format 2 no `views`. Both are read as they are.
+On disk each map is `Maps/<id>.json`: the fields above, plus `format: 4`, `id`, `changed` (a date) and, for the four samples, `example: true`. If you change the format, raise the number and keep reading the old one. Format 1 had no `borders`, `set`, `seas`, `at` or `'auto'`, format 2 no `views`, format 3 none of `then`, `how`, `src`, `shape`, `link`, `elbow` and `glow`. All are read as they are.
 
 ## The app
 
@@ -173,6 +192,7 @@ Electron, with React for the screens. Plain files, no framework beyond that.
 | `ui/App.jsx` | The list of maps, and when to save |
 | `ui/Editor.jsx` | Everything that happens to an open map. `Bar`, `Stage`, `Panel` and `Shots` only draw the pieces |
 | `ui/places.js` | Search (countries, states, cities, and "nature": seas, straits, deserts, mountains, rivers, regions), city dots and snapping |
+| `ui/flags.js`, `assets/flags/` | The flags, and which country each belongs to |
 | `ui/Borders.jsx` | What the app says about disputed land, and where the maker chooses |
 | `ui/maps.js` | Names, the four samples, all the sums about time (`shortest`, `share`, `relength`), and what "Change place" does |
 | `ui/Shots.jsx` | Play, the play bar (`Track`), and the cards. `moments` in `Editor.jsx` lists what happens when, for the bar and the cards alike |
@@ -319,6 +339,8 @@ Things that will catch you out:
 - **Hand-drawn circles and arrows change shape 12 times a second,** on purpose.
 - **Things fade out over half a second** (`FADE`) after the shot that removes them starts. While that lasts, `render` draws the frame twice, with and without them, and mixes the two. That is right for see-through too.
 - **Disputed land is cut out of its country in the data,** as pieces that share their borders with it. `settle` joins them to whoever gets them, so no line shows inside.
+- **`frame` puts the place, colour and ring of the moment into the copy of a mark that it hands to `render`** (`act`), so that `render` stays simple: `ring` is how far a pulse has got, `shift` how far from its place a marker still is while it flies in, `tone` the settled colour, by which the ink of a name is chosen.
+- **Names keep clear of every place a marker goes to in that shot** (`everywhere`), or they would jump when it moves.
 - **Names stay put on the map.** Their place is worked out from the shot's resting camera, never from the moving one, and all names of a shot at once in a fixed order (`plot`). Otherwise two drawing windows could disagree, and names would flicker in the video.
 - **The name of a highlighted country stays where it was first written while it can be read there.** After a big zoom out, or when the camera leaves it behind, it fades and comes back in the best place of the new shot (`stands`).
 - **Names of highlighted countries look for room:** inside the country on one line, on two, or on its side; else beside it, rather over the sea than over a neighbour, and never over a neighbour when only a corner of the country is in the picture. They keep clear of routes, markers and words, also of those in later shots. The quiet background names are left out if there is no free spot.

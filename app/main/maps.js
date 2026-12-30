@@ -7,7 +7,7 @@ import path from 'node:path';
 const ID = /^[a-z0-9-]{4,60}$/i;
 
 export class Maps {
-  constructor(folder, format = 3) { this.folder = folder; this.format = format; this.fresh = !fs.existsSync(folder); this.queue = Promise.resolve(); this.turn = {}; fs.mkdirSync(folder, { recursive: true }); }
+  constructor(folder, format = 4) { this.folder = folder; this.format = format; this.fresh = !fs.existsSync(folder); this.queue = Promise.resolve(); this.turn = {}; fs.mkdirSync(folder, { recursive: true }); }
   file(id, kind = '') { if (!ID.test(id)) throw new Error('Not a map: ' + id); return path.join(this.folder, id + kind + '.json'); }
 
   read(id) { /* the map, or the version before it if the file is damaged */

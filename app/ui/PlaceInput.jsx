@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { named, search } from './places.js';
 
 /* kinds: which places it knows. onPick: a place was chosen. onText: also takes words that are no place (a name for a stop).
+   picture: a small one for each row, such as its flag.
    auto: a whole name, typed out, counts as choosing it. take: leaving the box takes the best match, or puts the old words back */
-export function PlaceInput({ value, kinds, onPick, onText, auto, take, box, clear, onFocus, className, style, label, hint, none, ...rest }) {
+export function PlaceInput({ value, kinds, onPick, onText, auto, take, box, clear, onFocus, className, style, label, hint, none, picture, ...rest }) {
   const [text, setText] = useState(null), [open, setOpen] = useState(false), [at, setAt] = useState(0), el = useRef(null), list = useRef(null);
   const shown = text === null ? value : text, found = open ? search(shown, kinds, 7, !!onText) : [], id = 'list-' + (label || '').replace(/\W+/g, '-');
   useEffect(() => { list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); }, [at]);
@@ -20,7 +21,7 @@ export function PlaceInput({ value, kinds, onPick, onText, auto, take, box, clea
     <input type="text" role="combobox" aria-expanded={open} aria-controls={id} aria-autocomplete="list" aria-label={label} placeholder={hint} autoComplete="off" value={shown} {...rest}
       ref={(n) => { el.current = n; if (box) box(n); }} onChange={change} onKeyDown={keys} onBlur={leave} onFocus={(e) => { if (take) e.target.select(); if (onFocus) onFocus(e); }} />
     {open && (found.length > 0 || none) && <div className="found" role="listbox" id={id} ref={list}>
-      {found.map((p, i) => <div key={(p.key || p.name + p.lon) + i} role="option" aria-selected={i === at} className="option" onPointerDown={(e) => e.preventDefault()} onPointerEnter={() => setAt(i)} onClick={() => pick(p)}><b>{p.name}</b><span>{p.where}</span></div>)}
+      {found.map((p, i) => <div key={(p.key || p.name + p.lon) + i} role="option" aria-selected={i === at} className="option" onPointerDown={(e) => e.preventDefault()} onPointerEnter={() => setAt(i)} onClick={() => pick(p)}>{picture && picture(p) && <img src={picture(p)} alt="" />}<b>{p.name}</b><span>{p.where}</span></div>)}
       {!found.length && shown.trim() && <p>{none}</p>}
     </div>}
   </div>);
