@@ -48,6 +48,9 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .blank { max-width: 100%; }
 .blank input, select.blank { height: 52px; padding: 0 8px; border: 0; border-bottom: 3px solid #A81863; border-radius: 4px 4px 0 0; background: #EDF4F5; font-weight: 600; }
 .under { align-self: flex-start; text-decoration: underline; text-underline-offset: 4px; }
+.unders { display: flex; gap: 28px; }
+@media (max-height: 940px) { .says:not(.all) .extra { display: none; } }
+@media (min-height: 941px) { .ideas { display: none; } }
 .demo { flex: 1 1 440px; min-width: 0; max-width: 680px; aspect-ratio: 16 / 9; background: #8DA9A4; }
 .mine { display: flex; flex-direction: column; gap: 14px; }
 .mine > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 24px 20px; }

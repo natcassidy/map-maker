@@ -31,6 +31,7 @@ const Styles = ({ ed, m }) => <div className="styles">{LABELS.map(([k, n, d]) =>
 
 /* A picture from the computer. A small square copy goes inside the map's own file, so the original may be moved or deleted.
    A photo fills the circle; a picture with a see-through background, such as a logo, is shown whole. */
+export const flagPicture = async (key) => smaller(await (await fetch(flagOf(key))).blob()); /* a flag as a picture that goes into the map file */
 const SIDE = 512, viaPage = (src) => new Promise((done, no) => { const im = new Image(); im.onload = () => (im.naturalWidth ? done(im) : no(new Error('no size'))); im.onerror = () => no(new Error('not a picture')); im.src = src; });
 async function openPicture(file) {
   try { return await createImageBitmap(file); } catch { /* not a kind every browser reads */ }
@@ -71,7 +72,7 @@ function Mark({ ed, m }) {
 /* The flag of a country, instead of a drawing. It is turned into a small picture and kept in the map, as your own pictures are */
 function Flag({ ed, m }) {
   const [open, setOpen] = useState(false), box = useRef(null), id = m.id; useEffect(() => { if (open) box.current?.focus(); }, [open]);
-  const use = async (p) => { setOpen(false); const f = flagOf(p.key); if (!f) { ed.props.onTrouble('There is no flag for ' + p.name + ' here. You can use your own image.'); return; } try { const img = await smaller(await (await fetch(f)).blob()); if (ed.cur() && ed.cur().id === id) { const words = ed.cur().text || p.name; ed.tweak({ img, text: words, name: 'Marker: ' + words }); } } catch { ed.props.onTrouble('That flag could not be opened.'); } };
+  const use = async (p) => { setOpen(false); const f = flagOf(p.key); if (!f) { ed.props.onTrouble('There is no flag for ' + p.name + ' here. You can use your own image.'); return; } try { const img = await flagPicture(p.key); if (ed.cur() && ed.cur().id === id) { const words = ed.cur().text || p.name; ed.tweak({ img, text: words, name: 'Marker: ' + words }); } } catch { ed.props.onTrouble('That flag could not be opened.'); } };
   return open ? <PlaceInput data-map="" label="Which flag" hint="Type a country" value="" kinds="country" take className="flags" box={(n) => { box.current = n; }} onPick={use} none="No country by that name." picture={(p) => (FLAGS[p.key] ? flagOf(p.key) : null)} /> : <button type="button" className="own flagged" onClick={() => setOpen(true)}>Use a flag</button>;
 }
 

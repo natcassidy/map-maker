@@ -420,6 +420,7 @@ def nature():
         if r[0] in PUT: r[1], r[3], r[4], r[5] = PUT[r[0]]
     assert set(PUT) <= {r[0] for r in rows}
     for name, lon, lat, w, h in MORE_SPOTS: rows.append([name, "", "spot", lon, lat, [lon - w / 2, lat - h / 2, lon + w / 2, lat + h / 2], next(r[6] for r in rows if r[0] == name) + .5, ""])
+    rows.append(["Spratly Islands", "Island group", "land", 114.2, 9.8, [111.4, 7.3, 116.6, 11.6], 4, "Nansha Islands"])  # missing from Natural Earth's list, though its reefs are on the map
     rows.sort(key=lambda r: (r[6], r[0])); print(f"nature: {len(rows)} names")
     save("nature.json", {"columns": ["name", "kind", "group", "lon", "lat", "box", "rank", "also"], "rows": rows})
 

@@ -1,5 +1,5 @@
 /* What a map is made of, the three sentences on the first screen, and the examples. The format is written down in AGENTS.md. */
-import { cityAt, country, frameOf, nearLon } from './places.js';
+import { cityAt, country, frameOf, named, nearLon } from './places.js';
 const C = () => window.MapCore;
 
 let last = 0;
@@ -97,6 +97,24 @@ export function goFrom(a, b, by) {
 export function lightUp(a, b) {
   const keys = a.key === b.key ? [a.key] : [a.key, b.key], c = C().fit(keys), hl = C().looks[LOOK].hl, name = keys.map((k) => country(k).name).join(' and ');
   return { name, look: LOOK, shots: [wide({ lon: c.lon, lat: c.lat }, c.deg * 2.2), shot(name, 5.5, c, keys.map((k, i) => ({ id: newId(), kind: 'hl', name: 'Highlight ' + country(k).name, keys: [k], color: hl[i ? 3 : 1], when: 'after' })))] };
+}
+/* "... claims ...": the country lights up, its flag lands on it, a line goes from the flag to the place, and the camera moves in on it. `img` is the flag */
+export function claims(a, p, img) {
+  const isles = p.kind === 'state' && named(p.name, 'nature'); if (isles && isles.what === 'Island group') p = isles; /* a few specks are found more easily by their name than by their colour */
+  const C0 = C(), K = C0.looks[LOOK], home = C0.center(a.key), c = C0.fit([a.key]), land = p.kind === 'country' || p.kind === 'state' ? p.key : null, spot = land ? C0.center(land) : [p.lon, p.lat], lon = nearLon(spot[0], home[0]), lat = spot[1], near = land ? C0.fit([land]) : p.kind === 'city' ? { lon, lat, deg: 13 } : frameOf(p), flag = newId(), red = K.hl[0];
+  const both = C0.fitPts([home, [lon, lat]]), w = Math.abs(lon - home[0]); both.deg = Math.min(150, Math.max(both.deg * 1.12, near.deg * 1.5, w * 1.5)); near.deg = Math.max(near.deg * 1.3, land ? 6 : 22); /* with the coasts round it, or nobody knows where it is */ near.lon = nearLon(near.lon, lon);
+  const marks = [{ id: newId(), kind: 'hl', name: 'Highlight ' + a.name, keys: [a.key], noname: true, color: red, when: 'after' }, { id: flag, kind: 'icon', name: 'Marker: ' + a.name, icon: 'flag', ...(img ? { img } : {}), shape: 'octagon', text: a.name, lon: home[0], lat: home[1], size: 1.25, when: 'after' }];
+  const link = { id: newId(), kind: 'line', name: 'Line to ' + p.name, link: flag, elbow: true, pts: [home, [lon, lat]], names: ['', land ? '' : p.name], color: K.text, when: 'after' }, aim = land ? [{ id: newId(), kind: 'hl', name: 'Highlight ' + p.name, keys: [land], color: K.hl[4], when: 'after' }] : [];
+  const shots = [shot(a.name, 3, { ...c, deg: Math.min(150, c.deg * 1.25) }, marks), shot('The claim', 4.5, both, [link, ...aim])]; shots.forEach((s) => { s.names = []; s.seas = true; });
+  if (near.deg < both.deg * .6) shots.push({ ...shot(p.name, 4, near), names: 'auto', seas: true }); return { name: a.name + ' claims ' + p.name, look: LOOK, shots };
+}
+/* "Spread from ... to ...": the first lights up, then the others, the nearest first, a third of a second apart, all in one colour */
+export function spread(from, to) {
+  const C0 = C(), color = C0.looks[LOOK].hl[0], at = (k) => C0.center(k), far = (k) => { const a = at(from.key), b = at(k), x = nearLon(b[0], a[0]) - a[0]; return Math.hypot(x * Math.cos((a[1] + b[1]) / 2 * Math.PI / 180), b[1] - a[1]); };
+  const list = [...new Set(to.map((p) => p.key))].filter((k) => k !== from.key).sort((a, b) => far(a) - far(b)), all = C0.fit([from.key, ...list]), boxes = [from.key, ...list].map((k) => C0.places[k].box), one = C0.fit([from.key]), hl = (k, more) => ({ id: newId(), kind: 'hl', name: 'Highlight ' + country(k).name, keys: [k], noname: true, color, when: 'after', ...more });
+  all.lon = (Math.min(...boxes.map((b) => b[0])) + Math.max(...boxes.map((b) => b[2]))) / 2 * 180 / Math.PI; /* no names, so no room for them on the right */
+  const first = shot(from.name, 2.5, { ...one, deg: Math.min(150, one.deg * 1.4) }, [hl(from.key)]), next = shot('Spreading', 5.5, all, list.map((k, i) => hl(k, { at: Math.round((1.6 + i / 3) * 10) / 10 }))); [first, next].forEach((s) => { s.names = []; s.seas = true; });
+  return { name: 'Spread from ' + from.name, look: LOOK, shots: [first, next] };
 }
 /* a copy with ids of its own. Whatever points at a shot or at another thing points at the copy of it */
 export const fresh = (shots) => {
