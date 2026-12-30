@@ -1,9 +1,10 @@
 """Turn the elevation files into mountain shading (plan task 1.2).
 
-  python3 tools/build_relief.py
+  python3 tools/build_relief.py          mountains and sea floor
+  python3 tools/build_relief.py floor    only the sea floor
 
 Reads   data/source/ETOPO_2022_*.tif and ne_10m_admin_0_countries.zip (to know land from sea)
-Writes  engine/data/relief/{level}/{x}/{y}.webp and index.json
+Writes  engine/data/relief/{level}/{x}/{y}.webp and index.json, and the sea floor as a set of its own in engine/data/floor
 
 Each picture is grey: 128 is flat ground, darker is a slope facing away from the light, lighter faces it. Light comes from the top left.
 Level z has 3.75 * 2^z pixels per degree: levels 0 to 4 cover the world, 5 and 6 only the places with sharp elevation.
@@ -110,6 +111,24 @@ def tile(job):
     Image.fromarray(np.clip(np.round(g), 0, 255).astype(np.uint8)).save(os.path.join(f, f"{y}.webp"), quality=72, method=5); return job
 
 
+# How dark or light the water is at each depth, in grey steps: shallow water a little lighter, trenches a little darker
+DEEP, TONE = (0, 150, 1200, 3500, 5500, 7000, 10000), (17, 15, 7, 0, -4, -11, -20)
+FLOOR = os.path.join(OUT, "floor")
+
+
+def floor(job):
+    """The sea floor, kept apart from the mountains because only some looks show it. Much quieter than they are."""
+    z, x, y = job; lons, lats, ppd = grid(z, x, y); m = land(lons, lats, ppd)
+    if m.min() > .98: return None
+    h = np.minimum(GROUND.at(lons, lats, ppd), 0) * (1 - m); mid = 111320 * np.cos(np.radians(lats))[:, None] / ppd; v = 0
+    for blur, weight in ((1.8, .5), (5, .5)):  # softer than land: what looks like fine detail down there is mostly the paths of the ships that measured it
+        gy, gx = np.gradient(ndi.gaussian_filter(h, blur)); k = steep(z) * .62; gx, gy = gx / mid * k, gy / mid * k
+        v = v + weight * ((gx * .62 + gy * .62 + 1.15) / np.sqrt(1 + gx * gx + gy * gy) / 1.15 - 1)
+    g = 128 + np.tanh(v * 1.3) * np.where(v < 0, 46, 30) + np.interp(-ndi.gaussian_filter(h, 2), DEEP, TONE)
+    g = g[PAD - 1:N + PAD + 1, PAD - 1:N + PAD + 1]; f = os.path.join(FLOOR, str(z), str(x)); os.makedirs(f, exist_ok=True)
+    Image.fromarray(np.clip(np.round(g), 0, 255).astype(np.uint8)).save(os.path.join(f, f"{y}.webp"), quality=86, method=5); return job
+
+
 EDGE = None
 
 
@@ -131,27 +150,41 @@ def setup():
         SHARP.append((Ground(tifffile.imread(f), lo, la, 240), (lo, la - 15, lo + 15, la)))
 
 
+def rows(got):
+    """Which pictures there are: [level, y, first x, last x, first x, last x ...]"""
+    by, out = {}, []
+    for z, x, y in sorted(got): by.setdefault((z, y), []).append(x)
+    for (z, y), xs in sorted(by.items()):
+        r = [z, y]
+        for x in xs:
+            if len(r) > 2 and r[-1] == x - 1: r[-1] = x
+            else: r += [x, x]
+        out.append(r)
+    return out
+
+
+def finish(where, got, top, more):
+    json.dump({"size": N, "world": WORLD, **more, "tiles": rows(got)}, open(os.path.join(where, "index.json"), "w"), separators=(",", ":"))
+    size = sum(os.path.getsize(f) for f in glob.glob(where + "/*/*/*.webp")); print(f"{os.path.basename(where)}: {len(got)} pictures, {size / 1e6:.1f} MB; per level", [sum(t[0] == z for t in got) for z in range(top + 1)], flush=True)
+
+
 CACHE = os.path.join(SRC, "world60s.plain.tif")
 if __name__ == "__main__":
-    top = int(sys.argv[1]) if len(sys.argv) > 1 else 6
+    top, only = 6, "floor" in sys.argv
     if not os.path.exists(CACHE): tifffile.imwrite(CACHE, tifffile.imread(os.path.join(SRC, "ETOPO_2022_v1_60s_N90W180_surface.tif")).astype(np.float32))
-    setup(); shutil.rmtree(DEST, ignore_errors=True); jobs = []
+    setup(); jobs = []
+    pool = lambda: concurrent.futures.ProcessPoolExecutor(os.cpu_count(), mp_context=multiprocessing.get_context("fork"))  # workers share the loaded elevation
+    shutil.rmtree(FLOOR, ignore_errors=True)
+    with pool() as ex: finish(FLOOR, [t for t in ex.map(floor, [(z, x, y) for z in range(WORLD + 1) for x in range(3 * 2 ** z) for y in range(3 * 2 ** z)], chunksize=16) if t], WORLD, {"dull": []})
+    if only: sys.exit()
+    shutil.rmtree(DEST, ignore_errors=True)
     for z in range(0, top + 1):
         n = 3 * 2 ** z; w = 360 / n
         for x in range(n):
             for y in range(n):
                 b = (-180 + x * w, 180 - (y + 1) * w, -180 + (x + 1) * w, 180 - y * w)
                 if z <= WORLD or any(b[0] < s[2] and b[2] > s[0] and b[1] < merc(s[3]) and b[3] > merc(s[1]) for _, s in SHARP): jobs.append((z, x, y))
-    with concurrent.futures.ProcessPoolExecutor(os.cpu_count(), mp_context=multiprocessing.get_context('fork')) as ex: got = [t for t in ex.map(tile, jobs, chunksize=16) if t]  # workers share the loaded elevation
-    rows = {}
-    for z, x, y in sorted(got): rows.setdefault((z, y), []).append(x)
-    out = []
-    for (z, y), xs in sorted(rows.items()):
-        r = [z, y]
-        for x in xs:
-            if len(r) > 2 and r[-1] == x - 1: r[-1] = x
-            else: r += [x, x]
-        out.append(r)
+    with pool() as ex: got = [t for t in ex.map(tile, jobs, chunksize=16) if t]
     have = {(s[0], s[1]) for _, s in SHARP}; dull = set()  # 15 degree squares with hills but no sharp file: the engine keeps sharp levels out of any frame that shows one
     for z, x, y in got:
         if z != WORLD: continue
@@ -160,5 +193,4 @@ if __name__ == "__main__":
             for py in (.02, .98):
                 c = (int(math.floor((-180 + (x + px) * w) / 15) * 15), int(math.floor(float(ilat(180 - (y + py) * w)) / 15) * 15))
                 if c not in have: dull.add(c)
-    json.dump({"size": N, "world": WORLD, "dull": sorted(dull), "tiles": out}, open(os.path.join(DEST, "index.json"), "w"), separators=(",", ":"))
-    size = sum(os.path.getsize(f) for f in glob.glob(DEST + "/*/*/*.webp")); print(f"{len(got)} pictures from {len(jobs)} places, {size / 1e6:.1f} MB; per level", [sum(t[0] == z for t in got) for z in range(top + 1)])
+    finish(DEST, got, top, {"dull": sorted(dull)})

@@ -134,6 +134,16 @@ The owner sent a list of seven parts, kept as `design/next/PROMPT.md`, and said 
 | 4 | The Area tool: fades in, spreads, grows, sweeps. Only over the sea, or only over land | Built. The two clips it was meant for: `clips/9-dash-line.json` and `clips/10-rise-and-fall.json` |
 | 5 | Camera angles Flat, Gentle and Low; "Cut" between two cards; "Stay here" | Built. `clips/11-cut-and-low.json` does all three. No empty corners at 1080p and 4K. Also mended: the picture hopped by about 1 percent at the start of every shot after the second |
 | 6 | Two more sentences on the first screen: "... claims ..." and "Spread from ... to ..." | Built. The Spratly Islands were missing from the list of places and were added. Ask the owner which sentence they would really use |
+| 7 | The sea floor in Documentary, and sharp mountains in East and South-East Asia | Built. 49 MB on disk instead of 24. A 4K zoom to Japan and a 4K pan across the Philippine Sea have no jumps and no seams. The other four looks are the same as before, to the pixel, in the five moments compared |
+
+Times measured here, on 4 slow cores without a graphics chip: 72 frames of `9-dash-line.json` in 1080p took 21 seconds, and 18 to 21 without its areas. Nobody has timed any of this on a Mac.
+
+Ask the owner:
+
+- Is Documentary the look they want for new maps?
+- Where do they hesitate in a new map: "Then...", the Area tool, or "Stay here"?
+- Is Low tilted too far, or not enough?
+- Which of the five sentences would they really use?
 
 ### Watching someone use it (task 3.8)
 

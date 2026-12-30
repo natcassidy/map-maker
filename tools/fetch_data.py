@@ -1,4 +1,4 @@
-"""Collect the original map files into data/source/ (about 1.2 GB, not kept in git).
+"""Collect the original map files into data/source/ (about 1.6 GB, not kept in git).
 
   python3 tools/fetch_data.py                     download whatever is missing
   python3 tools/fetch_data.py --from ~/Downloads  copy files you already have first (they are only read, never changed)
@@ -22,7 +22,7 @@ FILES = {
     "gshhg-shp-2.3.7.zip": "https://www.soest.hawaii.edu/pwessel/gshhg/gshhg-shp-2.3.7.zip",
 }
 # Sharp elevation for the places the test clips zoom into. The name is the top left corner of a 15 x 15 degree square.
-SHARP = ["N45E015", "N45E030", "N45E045", "N30E015", "N30E030", "N30E045", "N15E030", "N15E045", "N60W015", "N60E000", "N45W015", "N45E000", "N60W030", "N45W030", "N30E000", "N15E015", "N60W150", "N60W120", "N45W135", "N45W120"]
+SHARP = ["N45E015", "N45E030", "N45E045", "N30E015", "N30E030", "N30E045", "N15E030", "N15E045", "N60W015", "N60E000", "N45W015", "N45E000", "N60W030", "N45W030", "N30E000", "N15E015", "N60W150", "N60W120", "N45W135", "N45W120"] + [n + e for n in ("N60", "N45", "N30", "N15", "N00") for e in ("E090", "E105", "E120", "E135")]  # the last twenty: East and South-East Asia. NOAA calls the row from the equator down to 15 south N00
 
 
 def get(name, url):

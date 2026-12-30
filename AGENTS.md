@@ -23,6 +23,8 @@ The owner said on 28 and 29 December 2026: they run these apps only on their own
 
 About Meridian:
 
+**All seven parts of the next round were built on 30 December 2026, and wait for the owner.** See "The next round" below, and what to ask them in `PLAN.md`. Nothing of it has been run on a Mac: not the colour picker, not how fast a video with an area, a Low shot or the sea floor is made there, and not how any of it looks in Resolve.
+
 **Stage 3 is built, and waits for the owner.** Every check an agent can make has been made. What is left can only be done by people:
 
 - The owner looks at one clip in each look (`clips/look-*.json`) and says yes or no.
@@ -108,6 +110,8 @@ All of this is real in the app, except the name.
 ## The next round (30 December 2026)
 
 The owner sent `design/next/PROMPT.md`: seven parts, so that Meridian can replace After Effects for map shots. It should not replace DaVinci Resolve: cutting, sound, titles and colours stay there. On the same day they said "do all parts then merge", so the stops between the parts were left out. **They have not seen or judged any of it yet.** `PLAN.md` has the list.
+
+The pictures of mountains and sea floor went from 24 MB to 49 MB on disk, just over double. The brief said to offer a smaller set in that case (Asia only at level 5). The sharp set went in, and the owner was told; if they want the smaller one, stop the squares of Asia at level 5 in `tools/build_relief.py`.
 
 ## Decisions already made
 
@@ -341,6 +345,7 @@ Things that will catch you out:
 - **Shapes are turned into pixels in JavaScript, every frame.** Letting the canvas scale map units loses precision close up, and lines shiver.
 - **The projection is Web Mercator.** The tilt is a small WebGL step that looks up every pixel. The old way, in rows, is only a fallback and shows faint lines.
 - **Mountains are blended between two levels at all times,** so they never pop. Sharp ones exist only for some places (see `data/SOURCES.md`), and melt into the soft ones over 2.5 degrees round the edge. Do not switch a whole frame from soft to sharp: in a fast zoom that snaps.
+- **The sea floor is a second set of pictures** (`SEABED`, in `engine/data/floor`), laid on the water before the coast. Only a look with `floor` shows it, which is Documentary; the others keep flat water. Leave it out of the see-through video.
 - **Check the 4K file too, not only 1080p.** 4K uses sharper mountains, so it can fail where 1080p passes. That has happened.
 - **Chromium moves perfectly level or upright lines in hops of about a fifth of a pixel.** Slow drifts show this on straight desert borders if you measure it, not if you look. Drawing at double size and shrinking would cure it.
 - **How far a shot leans is `tiltOf(shot, cam)`,** never `tiltFor` by itself. A Low shot needs a much larger flat map (`room`), so one Low shot makes every frame of its clip slower to draw. All frames of a clip use the same size, or a move from Gentle to Low would redraw everything every time. Clips without one stay as fast as they were.
@@ -359,7 +364,7 @@ Things that will catch you out:
 - **The name of a highlighted country stays where it was first written while it can be read there.** After a big zoom out, or when the camera leaves it behind, it fades and comes back in the best place of the new shot (`stands`).
 - **Names of highlighted countries look for room:** inside the country on one line, on two, or on its side; else beside it, rather over the sea than over a neighbour, and never over a neighbour when only a corner of the country is in the picture. They keep clear of routes, markers and words, also of those in later shots. The quiet background names are left out if there is no free spot.
 - **Countries a few pixels wide are lit up as a dot,** such as Vatican City.
-- **Documentary has values of its own in `LOOKS`:** `edgeW` (thinner outlines) and `isles` (small islands get small rings, so a reef is a bright speck and not a blurry dot).
+- **Documentary has values of its own in `LOOKS`:** `floor` (how strongly the sea floor shows), `edgeW` (thinner outlines) and `isles` (small islands get small rings, so a reef is a bright speck and not a blurry dot).
 - **The darker edge of the frame lies under names and marks,** so that they stay easy to read, and look the same in the see-through video.
 
 What stage 1 changed in how a clip behaves. The owner has not commented on these:

@@ -84,8 +84,8 @@
 
   function json(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error('Could not read ' + u); return r.json(); }); }
   function load(folder) {
-    folder = folder.replace(/\/?$/, '/'); REL.folder = folder + 'relief/';
-    return Promise.all(['world.json', 'world-coarse.json', 'water.json', 'nature.json'].map(function (n) { return json(folder + n); }).concat(json(REL.folder + 'index.json').then(reliefIndex, function () {}))).then(function (d) { NATURE = d[3].rows; SEAS = NATURE.filter(function (r) { return r[2] === 'sea' || r[2] === 'spot'; }); /* a spot: one more place to write the name of a big sea */ build(d[0], d[1], d[2]); });
+    folder = folder.replace(/\/?$/, '/'); REL.folder = folder + 'relief/'; SEABED.folder = folder + 'floor/';
+    return Promise.all(['world.json', 'world-coarse.json', 'water.json', 'nature.json'].map(function (n) { return json(folder + n); }).concat(json(REL.folder + 'index.json').then(function (d) { reliefIndex(d, REL); }, function () {}), json(SEABED.folder + 'index.json').then(function (d) { reliefIndex(d, SEABED); }, function () {}))).then(function (d) { NATURE = d[3].rows; SEAS = NATURE.filter(function (r) { return r[2] === 'sea' || r[2] === 'spot'; }); /* a spot: one more place to write the name of a big sea */ build(d[0], d[1], d[2]); });
   }
   function loadStates(folder) { return json(folder.replace(/\/?$/, '/') + 'states.json').then(function (d) { addPlaces(d, d.arcs.map(function (a) { return unpack(a, d.q); })); LINES.states = d.lines.borders.map(function (i) { var a = unpack(d.arcs[i], d.q); return { lod: [a, a], b: box(a) }; }); var lands = {}; disputes().forEach(function (q) { q.lands.concat(q.pieces).forEach(function (k) { lands[k] = 1; }); }); Object.keys(PLACE).forEach(function (k) { if (PLACE[k].state && lands[PLACE[k].of]) PLACE[k].doubt = true; }); }); } /* doubt: it may be on the map as part of another country */
 
@@ -282,7 +282,7 @@
 
   /* ---- looks ---- */
   var LOOKS = {
-    doc: { name: 'Documentary', haze: '#CFE0E8', water: '#6C9FC0', ring: ['#76A8C7', '#86B4CF', '#A0C6DA'], tint: ['#DCCBA0', '#D8C698', '#E1D1A9', '#DAC99D'], coast: '#2E2A20', border: 'rgba(60,45,28,.38)', river: '#6C9FC0', sea: ['#E6F1F7', 'rgba(70,118,150,0)'], text: '#2B2418', halo: 'rgba(238,226,196,.8)', hl: ['#7A2E27', '#2F5E4C', '#5E3460', '#33427E', '#94801F'], line: '#D8342A', pen: '#A3200F', edge: 'rgba(24,18,10,.8)', edgeW: [1.5, .8], isles: 1, relief: 1, paper: .26, vig: .5, dim: ['#3A2810', 0], hla: .74 },
+    doc: { name: 'Documentary', floor: .8, haze: '#CFE0E8', water: '#6C9FC0', ring: ['#76A8C7', '#86B4CF', '#A0C6DA'], tint: ['#DCCBA0', '#D8C698', '#E1D1A9', '#DAC99D'], coast: '#2E2A20', border: 'rgba(60,45,28,.38)', river: '#6C9FC0', sea: ['#E6F1F7', 'rgba(70,118,150,0)'], text: '#2B2418', halo: 'rgba(238,226,196,.8)', hl: ['#7A2E27', '#2F5E4C', '#5E3460', '#33427E', '#94801F'], line: '#D8342A', pen: '#A3200F', edge: 'rgba(24,18,10,.8)', edgeW: [1.5, .8], isles: 1, relief: 1, paper: .26, vig: .5, dim: ['#3A2810', 0], hla: .74 },
     field: { name: 'Field notes', haze: '#DCE3D8', water: '#8DA9A4', ring: ['#97B1AB', '#A3BAB3', '#B3C7BE'], tint: ['#EADDC1', '#E6D7B8', '#EEE3CB', '#E8DBC0'], coast: '#4C4A3C', border: 'rgba(90,72,48,.42)', river: '#7D9A95', sea: ['#48696A', 'rgba(150,178,172,.75)'], text: '#352C20', halo: 'rgba(242,231,208,.85)', hl: ['#D9902A', '#B5402A', '#2F6F66', '#33548C', '#75456F'], line: '#A92B1B', pen: '#A3200F', edge: '#FFFAEE', relief: .85, paper: .42, fold: 1, vig: .4, dim: ['#3A2810', .17], hla: .84 },
     night: { name: 'After dark', haze: '#1D3340', water: '#0B1218', ring: ['#0D171F', '#111E27', '#152833'], tint: ['#24323C', '#273842', '#212E37', '#25353F'], coast: '#6C8A99', border: 'rgba(150,180,195,.26)', river: '#111D26', sea: ['#6F98AC', 'rgba(11,18,24,.7)'], text: '#D5E0E5', halo: 'rgba(12,20,27,.8)', hl: ['#EFA137', '#D9533B', '#3FA595', '#5B8FE0', '#B277C4'], line: '#8FDCF2', pen: '#FFF1D2', edge: '#FFE9C4', relief: .8, paper: .1, vig: .62, glow: 1, dim: ['#04080b', .4], hla: .86 },
     news: { name: 'Newsprint', haze: '#EFECE4', water: '#D9D5CB', ring: ['#D1CDC3', '#C8C4B9', '#BBB7AB'], tint: ['#F4F2EC', '#EFEDE6', '#F7F5F0', '#F1EFE8'], coast: '#1B1B1B', border: 'rgba(20,20,20,.36)', river: '#BDB9AF', sea: ['#7B776C', 'rgba(217,213,203,.8)'], text: '#191919', halo: 'rgba(246,244,238,.88)', hl: ['#D02A1E', '#2A5E9E', '#2E2E2E', '#C98A1B', '#4B7F5E'], line: '#191919', pen: '#C4180E', edge: '#FFFFFF', relief: .75, paper: .2, vig: .24, dim: ['#3B352A', .15], hla: .84 },
@@ -292,20 +292,21 @@
   /* ---- mountain shading: a pyramid of small grey pictures, 128 = flat ground ---- */
   /* Level z has 3.75 * 2^z pixels per degree. Two neighbouring levels are always blended, so nothing pops as the camera zooms. */
   var REL = { folder: '', have: {}, tile: {}, top: -1, world: 4, dull: [], size: 450, use: 0 }, waiting = [];
+  var SEABED = { folder: '', have: {}, tile: {}, top: -1, world: 4, dull: [], size: 450, use: 0, cold: 1 }; /* the sea floor: a set of its own, because only looks with `floor` show it */
   var waking = 0;
   function wake() { if (!waking) waking = setTimeout(function () { waking = 0; waiting.forEach(function (f) { f(); }); }, 150); } /* pictures arrive in bursts: redraw once per burst, not once per picture */
-  function reliefIndex(d) { REL.size = d.size; REL.world = d.world; REL.dull = d.dull.map(function (c) { return [mx(c[0]), my(Math.min(85, c[1] + 15)), mx(c[0] + 15), my(Math.max(-85, c[1]))]; }); d.tiles.forEach(function (row) { var z = row[0], y = row[1]; for (var i = 2; i < row.length; i += 2) for (var x = row[i]; x <= row[i + 1]; x++) REL.have[z + '/' + x + '/' + y] = 1; REL.top = Math.max(REL.top, z); }); }
-  function tile(id) { /* loads a picture and warms its shadows and lights to match the paper */
-    var t = REL.tile[id]; if (t) { t.used = ++REL.use; return t; }
-    t = REL.tile[id] = { used: ++REL.use, c: null }; var im = new Image(); im.crossOrigin = 'anonymous';
+  function reliefIndex(d, R) { R.size = d.size; R.world = d.world; R.dull = d.dull.map(function (c) { return [mx(c[0]), my(Math.min(85, c[1] + 15)), mx(c[0] + 15), my(Math.max(-85, c[1]))]; }); d.tiles.forEach(function (row) { var z = row[0], y = row[1]; for (var i = 2; i < row.length; i += 2) for (var x = row[i]; x <= row[i + 1]; x++) R.have[z + '/' + x + '/' + y] = 1; R.top = Math.max(R.top, z); }); }
+  function tile(id, R) { /* loads a picture and warms its shadows and lights to match the paper */
+    var t = R.tile[id]; if (t) { t.used = ++R.use; return t; }
+    t = R.tile[id] = { used: ++R.use, c: null }; var im = new Image(); im.crossOrigin = 'anonymous';
     t.wait = new Promise(function (done) {
       im.onload = function () {
         var c = document.createElement('canvas'), n = c.width = c.height = im.naturalWidth, x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); var d = x.getImageData(0, 0, n, n), p = d.data;
-        for (var i = 0; i < p.length; i += 4) { var g = p[i], a; if (g < 128) { a = 128 - g; p[i] = g + a * .2; p[i + 1] = g + a * .15; p[i + 2] = g + a * .09; } else { a = g - 128; p[i + 1] = g - a * .04; p[i + 2] = g - a * .14; } }
+        for (var i = 0; i < p.length; i += 4) { var g = p[i], a; if (R.cold) continue; if (g < 128) { a = 128 - g; p[i] = g + a * .2; p[i + 1] = g + a * .15; p[i + 2] = g + a * .09; } else { a = g - 128; p[i + 1] = g - a * .04; p[i + 2] = g - a * .14; } }
         x.putImageData(d, 0, 0); t.c = c; done(); wake();
-      }; im.onerror = function () { t.bad = true; done(); }; im.src = REL.folder + id + '.webp';
+      }; im.onerror = function () { t.bad = true; done(); }; im.src = R.folder + id + '.webp';
     });
-    var ids = Object.keys(REL.tile); if (ids.length > 700) ids.sort(function (a, b) { return REL.tile[a].used - REL.tile[b].used; }).slice(0, 200).forEach(function (q) { delete REL.tile[q]; });
+    var ids = Object.keys(R.tile); if (ids.length > 700) ids.sort(function (a, b) { return R.tile[a].used - R.tile[b].used; }).slice(0, 200).forEach(function (q) { delete R.tile[q]; });
     return t;
   }
   /* Only some places have the finest levels. Round the edge of those places the sharp mountains melt into the soft ones over a few
@@ -330,13 +331,26 @@
     if (want < W + 1) return { soft: [[W, 1]], sharp: [[W + 1, 1]], mask: mask, all: soft(want - W) };
     return { soft: mask === 1 ? [] : [[W, 1]], sharp: pair(want), mask: mask, all: 1 };
   }
-  function tilesFor(z, T) { /* every picture that touches the view at this level; where a level has none, its parent stands in */
+  function tilesFor(z, T, R) { /* every picture that touches the view at this level; where a level has none, its parent stands in */
     var n = 3 * Math.pow(2, z), s = 2 * Math.PI / n, out = {}, x0 = Math.floor((T.x0 + Math.PI) / s), x1 = Math.floor((T.x1 + Math.PI) / s), y0 = Math.max(0, Math.floor((T.y0 + Math.PI) / s)), y1 = Math.min(n - 1, Math.floor((T.y1 + Math.PI) / s));
-    if (REL.top < 0) return []; if (z > REL.top) return tilesFor(REL.top, T);
-    for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var a = z, X = x, Y = y; for (;;) { var N = 3 * Math.pow(2, a), id = a + '/' + ((X % N + N) % N) + '/' + Y; if (REL.have[id]) { out[a + '/' + X + '/' + Y] = [a, X, Y, id]; break; } if (!a) break; a--; X = Math.floor(X / 2); Y = Math.floor(Y / 2); } }
+    if (R.top < 0) return []; if (z > R.top) return tilesFor(R.top, T, R);
+    for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var a = z, X = x, Y = y; for (;;) { var N = 3 * Math.pow(2, a), id = a + '/' + ((X % N + N) % N) + '/' + Y; if (R.have[id]) { out[a + '/' + X + '/' + Y] = [a, X, Y, id]; break; } if (!a) break; a--; X = Math.floor(X / 2); Y = Math.floor(Y / 2); } }
     return Object.keys(out).map(function (q) { return out[q]; }).sort(function (a, b) { return a[0] - b[0]; });
   }
-  function need(k, cx, cy, w, h) { var T = pane(w, h, k, cx, cy, 2), o = [], L = levels(k, cx, cy, w, h); L.soft.concat(L.sharp).forEach(function (l) { o = o.concat(tilesFor(l[0], T)); }); return o; }
+  function need(k, cx, cy, w, h) { var T = pane(w, h, k, cx, cy, 2), o = [], L = levels(k, cx, cy, w, h); L.soft.concat(L.sharp).forEach(function (l) { o = o.concat(tilesFor(l[0], T, REL)); }); return o; }
+  /* the sea floor: two neighbouring levels blended, as with the mountains, but nothing sharper than the whole world has */
+  function bed(k) { var v = Math.min(SEABED.top, Math.max(0, Math.log(k * D / 3.75) / Math.LN2)), lo = Math.floor(v), up = soft(v - lo); return up > 0 ? [[lo, 1], [lo + 1, up]] : [[lo, 1]]; }
+  function needBed(k, cx, cy, w, h) { var T = pane(w, h, k, cx, cy, 2), o = []; if (SEABED.top >= 0) bed(k).forEach(function (l) { o = o.concat(tilesFor(l[0], T, SEABED)); }); return o; }
+  function seabed(ctx, k, cx, cy, w, h, much) { /* answers whether every picture was there */
+    var far = Math.log(k * D / 3.75) / Math.LN2 - SEABED.top, a = much * clamp((4.6 - far) / 2.6), full = true, T = pane(w, h, k, cx, cy, 2), m = SEABED.size; if (SEABED.top < 0 || !a) return true;
+    ['a', 'b'].forEach(function (n) { n = 'bed' + n; if (!SH[n]) SH[n] = document.createElement('canvas'); if (SH[n].width !== w || SH[n].height !== h) { SH[n].width = w; SH[n].height = h; } });
+    bed(k).forEach(function (l, i) {
+      var cv = SH[i ? 'bedb' : 'beda'], c = cv.getContext('2d'); c.globalAlpha = 1; c.fillStyle = 'rgb(128,128,128)'; c.fillRect(0, 0, w, h); c.imageSmoothingQuality = 'high';
+      tilesFor(l[0], T, SEABED).forEach(function (q) { var t = tile(q[3], SEABED); if (!t.c) { full = full && t.bad; return; } var s = 2 * Math.PI / (3 * Math.pow(2, q[0])) * k, g = s / m; c.drawImage(t.c, -Math.PI * k + q[1] * s + T.ox - g, -Math.PI * k + q[2] * s + T.oy - g, s + 2 * g, s + 2 * g); });
+      if (i) { c = SH.beda.getContext('2d'); c.globalAlpha = l[1]; c.drawImage(cv, 0, 0); c.globalAlpha = 1; }
+    });
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a; ctx.globalCompositeOperation = 'hard-light'; ctx.drawImage(SH.beda, 0, 0); ctx.restore(); return !!full;
+  }
   var SH = {};
   function shading(k, cx, cy, w, h) { /* the shading for this view as one opaque grey layer, reused by the land and by highlights */
     var id = [k, cx, cy, w, h, REL.top].join(), full = true; if (SH.id === id) return SH.a;
@@ -344,7 +358,7 @@
     var T = pane(w, h, k, cx, cy, 2), m = REL.size, L = levels(k, cx, cy, w, h);
     function lay1(cv, z) {
       var c = cv.getContext('2d'); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.fillStyle = 'rgb(128,128,128)'; c.fillRect(0, 0, w, h); c.imageSmoothingQuality = 'high';
-      tilesFor(z, T).forEach(function (q) { var t = tile(q[3]); if (!t.c) { full = full && t.bad; return; } var s = 2 * Math.PI / (3 * Math.pow(2, q[0])) * k, g = s / m; c.drawImage(t.c, -Math.PI * k + q[1] * s + T.ox - g, -Math.PI * k + q[2] * s + T.oy - g, s + 2 * g, s + 2 * g); });
+      tilesFor(z, T, REL).forEach(function (q) { var t = tile(q[3], REL); if (!t.c) { full = full && t.bad; return; } var s = 2 * Math.PI / (3 * Math.pow(2, q[0])) * k, g = s / m; c.drawImage(t.c, -Math.PI * k + q[1] * s + T.ox - g, -Math.PI * k + q[2] * s + T.oy - g, s + 2 * g, s + 2 * g); });
     }
     function over(to, from, a) { var c = to.getContext('2d'); c.globalAlpha = a; c.drawImage(from, 0, 0); c.globalAlpha = 1; }
     function stack(cv, l) { l.forEach(function (q, i) { if (!i) lay1(cv, q[0]); else { lay1(SH.c, q[0]); over(cv, SH.c, q[1]); } }); }
@@ -398,8 +412,9 @@
   function islands(sea, T, u) {
     var out = { small: [], rest: [] }; sea.forEach(function (o) { var a = o.lod[0], z = a.length, d = Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]) * T.k / u; if (d > 90 || a[0] !== a[z - 2] || a[1] !== a[z - 1]) { out.rest.push(o); return; } var t = soft((d - 3) / 87); out.small.push({ p: path([o], T), ring: .2 + .8 * t, line: soft((d - 1) / 26), glint: 1 - soft((d - 3) / 9) }); }); return out;
   }
+  var BED = true; /* false if some of the sea floor was still being read */
   function base(cv, cam, K, look, W, H, exact, same, low) {
-    var old = cv.__b, q = room(W, H, exact, low), w = q[0], h = q[1], want = [look, W, H, w, REL.top, SH.id === null, NOW].join();
+    var old = cv.__b, q = room(W, H, exact, low), w = q[0], h = q[1], want = [look, W, H, w, REL.top, SEABED.top, NOW].join();
     if (old && same) return old; if (old && !exact && old.sig === want) {
       var z = old.cam.deg / cam.deg, dx = Math.abs(mx(cam.lon) - mx(old.cam.lon)) * old.k, dy = Math.abs(my(cam.lat) - my(old.cam.lat)) * old.k;
       if (z > .985 && z < 1.07 && dx < W * .045 && dy < H * .06) return old;
@@ -411,6 +426,7 @@
     var sea = seen(LINES.coast, T), coast = path(sea, T), wide = COARSE * D * k < 2 * u ? path(sea, T, 1) : coast, land = path(seen(LINES.borders, T), T), doubt = path(seen(LINES.disputed, T), T);
     var isles = K.isles ? islands(sea, T, u) : null, main = isles ? path(isles.rest, T) : coast; if (isles) wide = COARSE * D * k < 2 * u ? path(isles.rest, T, 1) : main;
     if (K.ring) K.ring.forEach(function (q, j) { ctx.strokeStyle = q; ctx.lineWidth = u * [44, 27, 12][j]; ctx.stroke(wide); if (isles) isles.small.forEach(function (o) { ctx.lineWidth = u * [44, 27, 12][j] * o.ring; ctx.stroke(o.p); }); });
+    BED = true; if (K.floor) BED = seabed(ctx, k, cx, cy, w, h, K.floor);
     ctx.save(); ctx.translate(2.5 * u, 4 * u); ctx.strokeStyle = K.glow ? 'rgb(20,44,58)' : 'rgba(20,24,20,.28)'; ctx.lineWidth = (K.glow ? 8 : 4) * u; ctx.stroke(main); ctx.restore();
     ctx.strokeStyle = K.coast; ctx.lineWidth = 2.4 * u; ctx.stroke(main); if (isles) isles.small.forEach(function (o) { ctx.lineWidth = 2.4 * u * o.line; ctx.stroke(o.p); });
     ctx.fillStyle = K.tint[0]; ctx.fill(all, 'evenodd'); ctx.strokeStyle = K.tint[0]; ctx.lineWidth = 1.5; ctx.stroke(land); ctx.stroke(doubt); /* under the tints, so no water shows through the joins */
@@ -421,7 +437,7 @@
     lakesIn(T, cam.deg, u).forEach(function (o) { ctx.globalAlpha = o.a; ctx.fillStyle = K.water; ctx.fill(o.p, 'evenodd'); ctx.strokeStyle = K.coast; ctx.lineWidth = (.4 + .4 * soft((80 - cam.deg) / 40)) * u; ctx.stroke(o.p); }); ctx.globalAlpha = 1;
     if (K.fold) paperFolds(ctx, k, cx, cy, w, h, u, 1);
     if (K.paper) paperGrain(ctx, k, cx, cy, w, h, u, K.paper);
-    want = [look, W, H, w, REL.top, SH.id === null, NOW].join();
+    if (SH.id === null || !BED) want = ''; /* some pictures are still being read: draw it again next time */
     return (cv.__b = { c: c, cam: { lon: cam.lon, lat: cam.lat, deg: cam.deg }, k: k, w: w, h: h, sig: want });
   }
 
@@ -606,7 +622,7 @@
   /* resolves when everything this moment needs has been read from disk. The exporter waits for it before each frame. */
   function readyFor(cv, sc) {
     var W = cv.width, H = cv.height, k = W / (sc.cam.deg * D), q = room(W, H, sc.exact, sc.low);
-    var l = sc.clear ? [] : need(k, mx(sc.cam.lon), my(sc.cam.lat), q[0], q[1]).map(function (t) { return tile(t[3]).wait; }); (sc.marks || []).forEach(function (m) { if (m.img) l.push(picture(m.img).wait); }); return Promise.all(l);
+    var l = sc.clear ? [] : need(k, mx(sc.cam.lon), my(sc.cam.lat), q[0], q[1]).map(function (t) { return tile(t[3], REL).wait; }); if (!sc.clear && (LOOKS[sc.look] || LOOKS.field).floor) l = l.concat(needBed(k, mx(sc.cam.lon), my(sc.cam.lat), q[0], q[1]).map(function (t) { return tile(t[3], SEABED).wait; })); (sc.marks || []).forEach(function (m) { if (m.img) l.push(picture(m.img).wait); }); return Promise.all(l);
   }
   function render(cv, sc) {
     if (!ready) return false; use(sc.borders); var all = sc.marks || [], out = []; all.forEach(function (m) { if (m.fade !== undefined && out.indexOf(m.fade) < 0) out.push(m.fade); }); if (!out.length) return paint(cv, sc);
