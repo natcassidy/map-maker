@@ -237,7 +237,8 @@ Electron, with React for the screens. Plain files, no framework beyond that.
 What the app does that the prototype did not. The owner has not commented on these:
 
 - Maps can be deleted (to the Trash, after a second click). The samples are marked "Example".
-- Highlight has a switch between countries, and states and provinces. When close in, the click menu offers the state too.
+- Highlight has a switch between countries, and states and provinces. When close in, or once that switch was used, the click menu offers the state too.
+- "Add more..." on a highlight: every click on the map puts a place into it, until Done. Countries go with countries, states with states (`joining` in `Editor.jsx`).
 - A clip can be at most 120 seconds long.
 - Space plays and pauses. Arrow keys and Enter work in the search list.
 - "Everything except the map" is also shown on the map itself, over a checkerboard, while the Make video sheet is open. The sheet starts at "Whole map" each time a map is opened, so nobody makes a see-through video by accident.
@@ -372,7 +373,7 @@ What stage 1 changed in how a clip behaves. The owner has not commented on these
 - A **pan in a shot longer than 7 seconds** glides for most of the shot, at a steady speed. It used to finish in 3.2 seconds however long the shot was, so a slow pan was impossible.
 - Markers and labels set to appear **while the camera moves** pop up as the camera reaches them.
 - **Stop names choose their own side of the dot,** to keep off the line.
-- `straight: true` on a line keeps it ruler-straight. A line with only two points otherwise gets a gentle curve.
+- `straight: true` on a line (the tick "Straight") keeps it ruler-straight, from point to point, and leaves out the dots at points without a name. A line with only two points otherwise gets a gentle curve.
 
 ## Map data
 

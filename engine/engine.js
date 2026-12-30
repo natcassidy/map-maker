@@ -502,10 +502,10 @@
      Worked out once from the shot's resting camera, so names never jump about. */
   var STOPS = {};
   function stopsOf(m, width) {
-    if (!m.names) return []; if (m.rest) m = Object.assign({}, m, { pts: m.rest }); /* a link that moves with its marker keeps its words on one side */ var cam = m.home || fitPts(m.pts), id = [cam.lon, cam.lat, cam.deg, m.names.join('|'), !!m.rider, m.pts.join()].join('/'); if (STOPS[id]) return STOPS[id].map(function (s) { return Object.assign({}, s); }); if (Object.keys(STOPS).length > 200) STOPS = {};
+    if (!m.names) return []; if (m.rest) m = Object.assign({}, m, { pts: m.rest }); /* a link that moves with its marker keeps its words on one side */ var cam = m.home || fitPts(m.pts), id = [cam.lon, cam.lat, cam.deg, m.names.join('|'), !!m.rider, !!m.straight, m.pts.join()].join('/'); if (STOPS[id]) return STOPS[id].map(function (s) { return Object.assign({}, s); }); if (Object.keys(STOPS).length > 200) STOPS = {};
     var k = 1280 / (cam.deg * D), z = m.pts.length - 1, px = function (x, y) { return [640 + (x - mx(cam.lon)) * k, 360 + (y - my(cam.lat)) * k]; }, C = curve(m), line = [], taken = [];
     for (var i = 0; i <= 600; i++) { var q = along(C, i / 600); line.push(px(q.x, q.y)); }
-    var out = m.pts.map(function (q, i) { return { name: m.names[i] || '', lon: q[0], lat: q[1], end: i === 0 || i === z }; }).filter(function (s) { return s.end || s.name; });
+    var out = m.pts.map(function (q, i) { return { name: m.names[i] || '', lon: q[0], lat: q[1], end: i === 0 || i === z }; }).filter(function (s) { return (s.end && !m.straight) || s.name; }); /* a straight line has no dots of its own */
     out.forEach(function (s, n) { var p = px(mx(s.lon), my(s.lat)), r = m.rider && n === out.length - 1 ? 24 : 11; taken.push([p[0] - r, p[1] - r, p[0] + r, p[1] + r, n]); });
     out.forEach(function (s, n) {
       var p = px(mx(s.lon), my(s.lat)), w = width(s.name, 20), far = m.rider && n === out.length - 1 ? 31 : 16, best = null;
@@ -523,7 +523,7 @@
   var FINE = 128; /* pieces between two points. With 16, a long route seen from close by had corners, and the camera that follows it turned at each one */
   function curve(m) {
     var ps = m.pts, straight = m.straight;
-    if (ps.__c) return ps.__c;
+    if (ps.__c && ps.__c.straight === !!straight) return ps.__c;
     var p = ps.map(function (q) { return [mx(q[0]), my(q[1])]; }), o = [], L = [0], i, n = p.length;
     if (m.kind === 'area') { /* the same smooth curve, but closed */
       for (i = 0; i < n; i++) for (var g = 0; g < 24; g++) { var A = p[(i + n - 1) % n], B = p[i], C = p[(i + 1) % n], E = p[(i + 2) % n], t0 = g / 24, t1 = t0 * t0, t2 = t1 * t0; o.push([0, 1].map(function (j) { return .5 * (2 * B[j] + (C[j] - A[j]) * t0 + (2 * A[j] - 5 * B[j] + 4 * C[j] - E[j]) * t1 + (3 * B[j] - A[j] - 3 * C[j] + E[j]) * t2); })); }
@@ -531,12 +531,14 @@
     } else if (m.elbow) { /* a thin line from a marker to a place, with one bend: slanting first, then level or upright */
       if (n === 2) { var ex = p[1][0] - p[0][0], ey = p[1][1] - p[0][1], c0 = Math.min(Math.abs(ex), Math.abs(ey)); p = [p[0], Math.abs(ex) > Math.abs(ey) ? [p[0][0] + Math.sign(ex) * c0, p[1][1]] : [p[1][0], p[0][1] + Math.sign(ey) * c0], p[1]]; n = 3; }
       for (i = 0; i < n - 1; i++) for (var h = 0; h < FINE; h++) o.push([lerp(p[i][0], p[i + 1][0], h / FINE), lerp(p[i][1], p[i + 1][1], h / FINE)]);
+    } else if (straight && n > 2) { /* from point to point with a ruler */
+      for (i = 0; i < n - 1; i++) for (var f = 0; f < FINE; f++) o.push([lerp(p[i][0], p[i + 1][0], f / FINE), lerp(p[i][1], p[i + 1][1], f / FINE)]);
     } else {
     if (n === 2) { var dx = p[1][0] - p[0][0], dy = p[1][1] - p[0][1], b = straight ? 0 : .14; p = [p[0], [(p[0][0] + p[1][0]) / 2 + dy * b * (dx > 0 ? 1 : -1), (p[0][1] + p[1][1]) / 2 - Math.abs(dx) * b], p[1]]; n = 3; }
     for (i = 0; i < n - 1; i++) { var a = p[Math.max(0, i - 1)], q = p[i], c = p[i + 1], d = p[Math.min(n - 1, i + 2)]; for (var k = 0; k < FINE; k++) { var t = k / FINE, u = t * t, v = u * t; o.push([0, 1].map(function (j) { return .5 * (2 * q[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * q[j] + 4 * c[j] - d[j]) * u + (3 * q[j] - a[j] - 3 * c[j] + d[j]) * v); })); } }
     }
     o.push(p[n - 1]); for (i = 1; i < o.length; i++) L.push(L[i - 1] + Math.hypot(o[i][0] - o[i - 1][0], o[i][1] - o[i - 1][1]));
-    var r = { p: o, L: L, len: L[L.length - 1] }; Object.defineProperty(ps, '__c', { value: r, enumerable: false }); return r;
+    var r = { p: o, L: L, len: L[L.length - 1] }; r.straight = !!straight; Object.defineProperty(ps, '__c', { value: r, enumerable: false, configurable: true }); return r;
   }
   function along(C, f) { var T = clamp(f) * C.len, i = 1, z = C.L.length - 1; while (i < z) { var h = (i + z) >> 1; if (C.L[h] < T) i = h + 1; else z = h; } var g = (T - C.L[i - 1]) / (C.L[i] - C.L[i - 1] || 1), a = C.p[i - 1], b = C.p[i]; return { x: lerp(a[0], b[0], g), y: lerp(a[1], b[1], g), i: i }; }
   /* ---- tilt: lay the flat picture back ---- */

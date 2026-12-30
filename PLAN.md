@@ -139,6 +139,11 @@ The owner sent a list of seven parts, kept as `design/next/PROMPT.md`, and said 
 
 Times measured here, on 4 slow cores without a graphics chip: 72 frames of `9-dash-line.json` in 1080p took 21 seconds, and 18 to 21 without its areas. Nobody has timed any of this on a Mac.
 
+Found by making three of the test clips again by clicking, for tutorial videos (30 December 2026). The owner said to add both:
+
+- **Plain straight lines, for dashes on a map:** the tick "Straight" on a route.
+- **Several provinces in one highlight:** "Add more..." on a highlight, one click for each place. "Same colour as..." in the click menu used to colour the whole country instead of the province.
+
 Ask the owner:
 
 - Is Documentary the look they want for new maps?
