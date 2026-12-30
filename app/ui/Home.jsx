@@ -56,7 +56,7 @@ export class Home extends Component {
         {!maps.length && <p>The maps you make are kept here.</p>}
         <div>{maps.map((m) => <div className="map" key={m.id}>
           <button type="button" className="pic" aria-label={'Open ' + m.name} onClick={() => onOpen(m, 'edit')} onPointerEnter={() => this.peek(m)} onPointerLeave={() => this.unpeek()}><canvas ref={(c) => { if (c) this.pics[m.id] = c; }} width="640" height="320" /></button>
-          <div className="about"><strong>{m.name}</strong><span>{m.example ? 'Example' : whenWords(m.changed)}</span>
+          <div className="about"><button type="button" className="title" tabIndex={-1} title={'Open ' + m.name} onClick={() => onOpen(m, 'edit')}>{m.name}</button><span>{m.example ? 'Example' : whenWords(m.changed)}</span>
             {S.binning === m.id ? <div className="does"><span>Move it to the Trash?</span><button type="button" className="quiet" onClick={() => { this.setState({ binning: null }); this.props.onBin(m); }}>Yes</button><button type="button" className="quiet" onClick={() => this.setState({ binning: null })}>No, keep it</button></div>
               : <div className="does"><button type="button" className="quiet" onClick={() => this.props.onCopy(m)}>Make a copy</button><button type="button" className="quiet" onClick={() => this.setState({ changing: m })}>Change place</button><button type="button" className="quiet" onClick={() => this.setState({ binning: m.id })}>Delete</button></div>}
           </div>

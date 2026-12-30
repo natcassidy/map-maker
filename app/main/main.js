@@ -81,7 +81,7 @@ function menu() {
     { label: 'Edit', submenu: [{ label: 'Undo', accelerator: 'CmdOrCtrl+Z', click: step('undo') }, { label: 'Redo', accelerator: 'Shift+CmdOrCtrl+Z', click: step('redo') }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'View', submenu: [{ role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'reload' }, { role: 'toggleDevTools' }])] },
     { role: 'windowMenu' },
-    { role: 'help', submenu: [{ label: 'Licences', click: () => shell.openPath(app.isPackaged ? path.join(process.resourcesPath, 'licences') : path.join(APP, 'licences')) }] },
+    { role: 'help', submenu: [{ label: 'Show me around', click: step('guide') }, { label: 'Licences', click: () => shell.openPath(app.isPackaged ? path.join(process.resourcesPath, 'licences') : path.join(APP, 'licences')) }] },
   ]));
 }
 
@@ -103,6 +103,9 @@ app.whenReady().then(() => {
   ipcMain.handle('video:job', () => video.job);
   ipcMain.handle('video:names', (_, o) => video.names(o));
   ipcMain.handle('video:show', () => { const f = video.job.file; if (f && fs.existsSync(f)) shell.showItemInFolder(f); else shell.openPath(movies()); });
+  const seen = path.join(app.getPath('userData'), 'Seen.json'), read = () => { try { return JSON.parse(fs.readFileSync(seen, 'utf8')) || {}; } catch { return {}; } }; /* what the app has already explained. Not part of any map */
+  ipcMain.handle('seen:read', read);
+  ipcMain.handle('seen:keep', (_, o) => { try { fs.writeFileSync(seen, JSON.stringify({ ...read(), ...o })); } catch { /* then it explains itself once more */ } });
   ipcMain.handle('picture:read', async (_, file) => { if (!photo(file)) throw new Error('not a picture'); return (await nativeImage.createThumbnailFromPath(file, { width: 1024, height: 1024 })).toDataURL(); });
   menu(); open();
 });

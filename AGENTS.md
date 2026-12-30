@@ -113,7 +113,7 @@ The owner sent `design/next/PROMPT.md`: seven parts, so that Meridian can replac
 
 Do not reopen these without asking the owner.
 
-- **A clip is a row of shots.** There is no timeline, no keyframes, no easing curves and no layers panel.
+- **A clip is a row of shots.** No tracks, no keyframes, no easing curves and no layers panel. The play bar shows the shots and the moment each thing happens, and both can be dragged (30 December 2026). That is as far as it goes.
 - **Each thing may have one typed time,** "Appears at 5.5 seconds", to match a voiceover. The owner agreed to this on 28 December 2026. It is one number, not the start of a timeline: do not add an end time, a duration or a second one.
 - **Five visible tools:** Move, Highlight, Route, Marker, Label. Clicking the map with Move opens a short menu offering the same things.
 - **Moving the map never changes the clip by itself.** The app offers "Pan to here" (or "Zoom in to here"), "Change this shot" and "Go back". Play and Make video would leave the new view out, so they ask first (an agent added that, because the owner lost a zoom that way twice; the owner has not commented on it).
@@ -175,6 +175,8 @@ Electron, with React for the screens. Plain files, no framework beyond that.
 | `ui/places.js` | Search (countries, states, cities, and "nature": seas, straits, deserts, mountains, rivers, regions), city dots and snapping |
 | `ui/Borders.jsx` | What the app says about disputed land, and where the maker chooses |
 | `ui/maps.js` | Names, the four samples, all the sums about time (`shortest`, `share`, `relength`), and what "Change place" does |
+| `ui/Shots.jsx` | Play, the play bar (`Track`), and the cards. `moments` in `Editor.jsx` lists what happens when, for the bar and the cards alike |
+| `ui/Guide.jsx` | The three notes shown the first time. Whether they were seen is in `Seen.json`, beside the maps folder |
 | `ui/MakeVideo.jsx`, `ui/ChangePlace.jsx` | The Make video sheet, and the Change place box |
 | `test/` | The suites. `MERIDIAN_APP` tests a packaged app, `MERIDIAN_WINDOW=1080x672` a small window, `MERIDIAN_PICTURES` keeps pictures of the screens |
 | `tools/package.mjs` | Makes `Meridian.app` and the disk image, with `How to open Meridian.txt` in it |
@@ -183,6 +185,7 @@ Electron, with React for the screens. Plain files, no framework beyond that.
 - **Maps are in `~/Library/Application Support/Meridian/Maps`,** one file each, with the version before the last change beside it. A save happens a sixth of a second after a change, is written under another name and then swapped in. Quitting waits for it. A save that fails, as on a full disk, is told and tried again every 4 seconds; quitting asks first.
 - **A length somebody typed is never changed by the app,** unless what is in the shot cannot be shown at all. A new total takes the time from shots nobody set, and never from before the last typed time. If a shot gets longer or shorter, typed times in later shots stay at the same second of the clip.
 - **Disputed land:** the app warns beside a highlighted country, and again on the Make video sheet. The words are in `ui/Borders.jsx`. Keep them short, true and fair to both sides, and check them when the news changes. Crimea, Western Sahara, the Golan Heights, Somaliland and Abu Musa were checked against the news on 28 December 2026; the others were written from general knowledge.
+- **While a block on the play bar is stretched, the bar keeps its scale** until it is let go, or the edge would run away from the pointer.
 - **Playing starts only once React has drawn "playing".** Started any earlier, the first step saw the old state and Play hung for good. `test/times.mjs` tries it twelve times.
 - **Videos go to Movies.** The big button never writes over an old file: the next one is "Egypt 2.mp4". Only "Replace the old file" does, and the old one stays whole until the new one is finished. Which file belongs to which map is kept in `Videos.json`. A half-made video lives in `Unfinished videos` and is removed if anything goes wrong.
 - **The see-through video is ProRes 4444 in a MOV, with "straight" alpha:** colours are not mixed with black at the edges. The file cannot say so itself, so the app tells the user which Resolve setting to try if edges look wrong. The background names are left out of it.

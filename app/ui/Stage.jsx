@@ -9,7 +9,7 @@ export function Stage({ ed }) {
   const S = ed.state, r = ed.r, sh = S.shots[S.sel], n = S.draft ? S.draft.pts.length : 0;
   const last = n && ed.cam && ed.px(...S.draft.pts[n - 1]), low = last && last[1] < 330; /* out of the way of the next click, which is usually near the last one */
   const hint = S.playing || S.video ? null : S.tool === 'route' ? ['Click where the route starts', 'Now click where it goes', 'Keep clicking, or double-click to finish'][Math.min(n, 2)] : S.tool === 'marker' || S.tool === 'label' ? 'Click the map to place it' : S.tool === 'highlight' ? (S.parts ? 'Click a state or province' : 'Click a country') : !S.free && !S.menu && S.shots.length === 1 && !sh.marks.length ? 'Drag to move around. Click to add something.' : null;
-  return (<div className="stage"><div className="frame">
+  return (<div className="stage"><div className="frame" data-guide="map">
     <canvas ref={r('stage')} className={ed.clear() ? 'clear' : ''} width="1280" height="720" tabIndex="0" role="application" aria-label="Your map. Drag to pan, scroll to zoom, click to add something." onPointerDown={ed.down} onPointerMove={ed.move} onPointerUp={ed.up} onPointerCancel={ed.up} onPointerLeave={ed.leave} style={{ cursor: S.tool === 'move' ? 'grab' : 'crosshair' }} />
     <svg viewBox="0 0 1280 720" aria-hidden="true">
       <path ref={r('hover')} className="hover" /><path ref={r('dots')} className="dots" /><path ref={r('frameBack')} className="frameback" /><path ref={r('frame')} className="frameline" /><path ref={r('knobs')} className="knobs" /><path ref={r('knob')} className="knob" />

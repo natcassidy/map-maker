@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 export const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-export const newHome = () => fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-test-'));
+export const newHome = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-test-')); fs.mkdirSync(path.join(d, 'Meridian')); fs.writeFileSync(path.join(d, 'Meridian', 'Seen.json'), '{"guide":true}'); return d; }; /* without the three first notes */
 const PICS = process.env.MERIDIAN_PICTURES; /* a folder, to keep pictures of the screen from every step */
 
 export async function open(home = newHome()) {

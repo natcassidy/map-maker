@@ -7,6 +7,7 @@ import { Bar } from './Bar.jsx';
 import { Stage, Tools } from './Stage.jsx';
 import { Panel } from './Panel.jsx';
 import { Shots } from './Shots.jsx';
+import { Guide } from './Guide.jsx';
 
 const LONGEST = 120, UNDO = 60, CLOSEST = .35, WIDEST = 150;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -20,6 +21,7 @@ export class Editor extends Component {
       name: m.name, look: m.look, borders: m.borders, shots: copyShots(m.shots), sel, /* borders: how to draw land that more than one country claims */ mark: props.how === 'edit' ? (m.shots[sel].marks[0] || {}).id || null : null, t: this.endOf(sel, m.shots),
       playing: false, solo: false, started: {}, past: [], future: [],
       tool: 'move', menu: null, free: null, draft: null, pt: null, asking: false, video: false, len: null, short: null,
+      guide: props.guide ? 0 : null, /* which of the three first notes is shown */
       kind: 'map', icon: 'pin', pstyle: 'label', rider: '', parts: false, /* parts: the Highlight tool picks states and provinces instead of countries */
     };
     this.told = props.how === 'fresh' ? null : this.state; /* what is already saved. A map made by one of the sentences is new, so it is saved at once */
@@ -182,9 +184,18 @@ export class Editor extends Component {
     if (!(v >= .5)) return; const S = this.state, key = 'secs' + S.shots[i].id, more = this.typing === key ? {} : this.memory(); if (this.typing !== key) this.before = S.shots; this.typing = key;
     const shots = copyShots(this.before), n = Math.min(LONGEST, Math.round(v * 10) / 10); relength(shots, shots.map((s, j) => (j === i ? n : s.secs))); shots[i].set = 'shot'; this.setState({ ...more, shots, sel: i, t: this.endOf(i, shots), len: null, short: null });
   }
-  setAt(t, step) { /* when the picked thing appears, in seconds of the clip. Answers what to say if that was not possible */
-    const own = this.own(), P = this.C.plan(this.state.shots)[own], id = this.state.mark, most = P.secs - .3, at = Math.round(within(t - P.t0, 0, most) * 100) / 100, put = (m) => { m.at = at; };
-    if (step) this.type('at' + id, (shots) => alter(shots, id, put)); else { this.edit((x) => { x[own].marks.forEach((m) => { if (m.id === id) put(m); }); }); this.showMoment(own, id, .6); }
+  nameShot(i, name) { this.edit((x) => { x[i].name = name; }); }
+  halt() { if (this.state.playing) this.stop(); this.clean(); this.setState({ menu: null, video: false, draft: null, tool: 'move' }); }
+  inkOf(m) { const K = this.C.looks[this.state.look]; return m.color || (m.kind === 'hl' ? K.hl[0] : m.kind === 'line' ? K.line : K.pen); }
+  /* Everything that happens in the clip, in order of shots: for the marks on the play bar and the lines on the cards.
+     t: seconds of the clip. set: somebody typed or dragged it. fixed: starts with the camera, so it cannot be dragged */
+  moments(P = this.C.plan(this.state.shots)) {
+    const S = this.state, out = []; S.shots.forEach((s, i) => s.marks.forEach((m, j) => { const t = P[i].t0 + P[i].m[j][0], set = timed(m);
+      out.push({ id: m.id, mark: m.id, shot: i, t, set, fixed: !!m.follow, words: set ? clock(t) : t.toFixed(1), name: m.name, color: this.inkOf(m), on: S.mark === m.id && !S.playing, pick: () => this.pickShot(i, m.id), put: (v, step) => this.setAt(v, step, m.id), show: () => this.showMoment(i, m.id, .6) }); })); return out;
+  }
+  setAt(t, step, id = this.state.mark) { /* when a thing appears, in seconds of the clip. Answers what to say if that was not possible */
+    const own = this.state.shots.findIndex((s) => s.marks.some((m) => m.id === id)), P = this.C.plan(this.state.shots)[own], most = P.secs - .3, at = Math.round(within(t - P.t0, 0, most) * 100) / 100, put = (m) => { m.at = at; };
+    if (step) { this.type('at' + id, (shots) => alter(shots, id, put)); if (this.state.mark !== id || this.state.sel !== own) this.setState({ mark: id, sel: own, pt: null, free: null, t: this.endOf(own) }); } else { this.edit((x) => { x[own].marks.forEach((m) => { if (m.id === id) put(m); }); }); this.showMoment(own, id, .6); }
     return t < P.t0 - .005 || t > P.t0 + most + .005 ? 'This shot runs from ' + clock(P.t0) + ' to ' + clock(P.t0 + P.secs) + ' seconds.' : null;
   }
 
@@ -329,7 +340,7 @@ export class Editor extends Component {
     else if (e.key === ' ' && !typing && el.tagName !== 'BUTTON') { e.preventDefault(); this.toggle(); }
   };
   menuKey(n) { /* the same things chosen from the menus at the top of the screen */
-    if (n === 'home') { this.props.onHome(); return; } if (performance.now() - (this.undoAt || -1e9) < 120) return; const el = document.activeElement;
+    if (n === 'home') { this.props.onHome(); return; } if (n === 'guide') { if (this.state.playing) this.stop(); this.setState({ guide: 0 }); return; } if (performance.now() - (this.undoAt || -1e9) < 120) return; const el = document.activeElement;
     if (el && el.tagName === 'INPUT' && el.dataset.map === undefined && el.type === 'text') document.execCommand(n); else this.step(n === 'undo');
   }
 
@@ -338,6 +349,7 @@ export class Editor extends Component {
       <Bar ed={this} job={this.props.job} />
       <div className="work"><Tools ed={this} /><Stage ed={this} /><Panel ed={this} /></div>
       <Shots ed={this} />
+      {this.state.guide !== null && !this.state.playing && !this.state.video && <Guide at={this.state.guide} onNext={() => this.setState((s) => ({ guide: s.guide + 1 }))} onDone={() => { this.setState({ guide: null }); this.props.onGuided(); }} />}
     </div>);
   }
 }

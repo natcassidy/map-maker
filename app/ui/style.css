@@ -56,7 +56,7 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .map .pic canvas { aspect-ratio: 2 / 1; }
 .map .pic:focus-visible { outline-offset: -3px; }
 .about { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px 6px; }
-.about strong { font-weight: 600; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.about .title { display: block; min-height: 0; padding: 0; border: 0; background: none; text-align: left; font-weight: 600; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .about > span { color: #48626E; font-size: 14px; }
 .does { display: flex; align-items: center; gap: 16px; font-size: 15px; }
 
@@ -224,6 +224,28 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .playrow { display: flex; align-items: center; gap: 18px; }
 .play { display: flex; align-items: center; justify-content: center; gap: 10px; width: 112px; }
 .playrow input[type=range] { flex: 1 1 260px; min-width: 120px; height: 32px; margin: 0; }
+/* the bar that shows the clip */
+.track { position: relative; flex: 1 1 260px; min-width: 200px; height: 44px; margin: 0 6px; }
+.blocks { position: absolute; inset: 0; border-radius: 6px; overflow: hidden; background: repeating-linear-gradient(135deg, #C3D3D9 0 5px, #CFDDE2 5px 10px); }
+.block { position: absolute; top: 0; bottom: 0; background: #EDF4F5; border-right: 2px solid #8FA9B3; }
+.block:nth-child(even) { background: #E1EBEE; }
+.block.on { background: #F8E9F1; }
+.block span { display: block; padding: 1px 8px 0 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 15px; font-weight: 600; color: #3D5863; }
+.playrow .track input[type=range] { position: absolute; left: -7px; top: 0; width: calc(100% + 14px); height: 44px; min-width: 0; margin: 0; appearance: none; background: none; cursor: pointer; border-radius: 6px; }
+.track input[type=range]::-webkit-slider-runnable-track { height: 44px; background: none; }
+.track input[type=range]::-webkit-slider-thumb { appearance: none; width: 14px; height: 44px; border: 0; background: linear-gradient(#A81863, #A81863) center / 3px 100% no-repeat, radial-gradient(circle at 50% 5px, #A81863 5px, transparent 5.6px); }
+.edge { position: absolute; top: 0; bottom: 0; width: 13px; margin-left: -7px; cursor: ew-resize; touch-action: none; }
+.edge:hover::before, .edge.lift::before { content: ''; position: absolute; left: 4px; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: #12303C; }
+.moment { position: absolute; width: 16px; height: 14px; margin-left: -8px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; }
+.moment.fixed { cursor: pointer; }
+.moment i { position: absolute; left: 3px; top: 1px; width: 10px; height: 12px; border: 1.5px solid #FFFFFF; border-radius: 3px 3px 5px 5px; box-shadow: 0 0 0 1px rgba(18, 48, 60, .45); }
+.moment:hover i, .moment.lift i { transform: scale(1.25); }
+.moment.on i { box-shadow: 0 0 0 2.5px #A81863; }
+.moment b, .edge b { position: absolute; z-index: 6; left: -2px; bottom: calc(100% + 6px); display: none; padding: 3px 9px; border-radius: 4px; background: #12303C; color: #FFFFFF; font-size: 14px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+.moment b.left { left: auto; right: -2px; }
+.moment:hover, .moment.lift, .moment:focus-visible { z-index: 5; }
+.moment:hover b, .moment.lift b, .moment:focus-visible b, .edge.lift b { display: block; }
+.track:has(.lift) .moment:not(.lift) b { display: none; }
 .clock { flex: none; width: 62px; margin-right: -8px; color: #3D5863; font-variant-numeric: tabular-nums; }
 .clock b { color: #12303C; font-size: 18px; font-weight: 600; }
 .length { display: flex; align-items: center; gap: 8px; font-weight: 600; }
@@ -245,6 +267,13 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .cardhead strong { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cardhead label { flex: none; display: flex; align-items: center; gap: 2px; font-size: 14px; }
 .cardhead input { width: 50px; height: 28px; padding: 0; border: 1px solid #B4C7CE; border-radius: 4px; background: #FFFFFF; text-align: center; }
+.shotname { flex: 1; min-width: 0; height: 28px; padding: 0; border: 0; background: none; font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text; }
+.shotname:hover { text-decoration: underline; text-decoration-color: #8FA9B3; text-underline-offset: 3px; }
+.cardhead input.shotname { width: auto; margin-left: -5px; padding: 0 4px; border: 1px solid #A81863; border-radius: 4px; background: #FFFFFF; text-align: left; }
+.things { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.things .marks { flex: 1; }
+.more { flex: none; height: 22px; margin: 0 4px 3px; padding: 0 6px; border: 0; border-top: 1px solid #C6D5DA; background: none; color: #7E0F48; font-size: 13px; font-weight: 600; text-align: left; }
+.more:hover { text-decoration: underline; }
 .marks { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 2px 4px 5px; overflow-y: auto; }
 .marks button { display: flex; gap: 8px; flex: none; min-height: 25px; padding: 2px 6px; border: 0; border-radius: 4px; background: none; font-size: 14.5px; text-align: left; white-space: nowrap; }
 .marks button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -258,6 +287,14 @@ input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-
 .next { flex: 0 0 150px; margin-left: 14px; min-height: 150px; padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 2px dashed #5E7B87; border-radius: 6px; background: none; font-weight: 600; }
 .next:hover { background: #E2ECEF; }
 .next span { font-weight: 400; font-size: 14px; line-height: 1.2; color: #3D5863; }
+/* the three first notes */
+.guide { position: fixed; z-index: 25; width: 330px; padding: 16px 18px 12px; border-radius: 8px; background: #7E0F48; color: #FFFFFF; box-shadow: 0 0 0 3px #FFFFFF, 0 14px 36px rgba(10, 24, 30, .45); }
+.guide b { font-size: 17px; }
+.guide p { margin-top: 4px; }
+.guide div { display: flex; align-items: center; gap: 16px; margin-top: 10px; }
+.guide span { flex: 1; font-size: 14px; opacity: .85; }
+.guide .main { min-height: 38px; background: #FFFFFF; color: #7E0F48; }
+.guide i { position: absolute; bottom: -14px; width: 0; height: 0; margin-left: -12px; border: solid transparent; border-width: 14px 12px 0; border-top-color: #FFFFFF; }
 @media (max-width: 1240px) { .spare { display: none; } }
 @media (max-height: 790px) { /* a small window: everything still fits, with more room for the map */
   .tools { gap: 3px; } .tools button { min-height: 60px; gap: 3px; font-size: 14px; } .card { height: 156px; } .next { min-height: 130px; } .shots { gap: 8px; padding: 8px 16px 12px; }

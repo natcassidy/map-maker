@@ -129,6 +129,7 @@ The owner sent a list of seven parts, kept as `design/next/PROMPT.md`, and said 
 | Part | What it is | Where it stands |
 |---|---|---|
 | 1 | The Documentary look, "Show names", any colour | Built |
+| 2 | A play bar that shows the clip, "+ 4 more" on cards, renaming a shot, a first-time guide | Built. The owner should open the app and say where they hesitate |
 
 ### Watching someone use it (task 3.8)
 
